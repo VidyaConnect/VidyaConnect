@@ -16,9 +16,9 @@ export const teacherMenu: SubNavItem[] = [
   { label: 'Announcements', href: '/announcements/teacher-feed' },
   { label: 'Attendance', href: '/attendance/teacher' },
   { label: 'Assignments', href: '#' },
-  { label: 'Community', href: '#' },
+  { label: 'Community', href: '/classes/8-a/community' },
   { label: 'Calendar', href: '#' },
-  { label: 'Messages', href: '#' },
+  { label: 'Messages', href: '/classes/8-a/inbox' },
   { label: 'Reports', href: '#' },
 ]
 
