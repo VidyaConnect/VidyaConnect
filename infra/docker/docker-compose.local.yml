@@ -406,7 +406,7 @@ services:
       PORT: 3009
       DATABASE_URL: "postgresql://vidyaconnect_user:localpassword@postgres:5432/vidyaconnect?schema=communication"
       KEYCLOAK_JWKS_URI: "http://keycloak:8080/realms/vidyaconnect/protocol/openid-connect/certs"
-      AUTH_DISABLED: "true"
+      AUTH_DISABLED: "false"
       DEV_USER_ID: "b7e1a2c4-2222-4a5b-9c3d-2f8e6a1d0002"
       DEV_USER_ROLE: "PARENT"
 
