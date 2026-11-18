@@ -66,3 +66,85 @@ export async function getUserByKeycloakId(keycloakId) {
   `;
   return rows[0] ?? null;
 }
+
+/** Get an active class assigned to the logged-in teacher. */
+export async function getCommunityClassForTeacher(classId, keycloakId) {
+  const rows = await prisma.$queryRaw`
+    SELECT
+      c.id AS "classId",
+      c."schoolId" AS "schoolId",
+      c."className" AS "className",
+      c."gradeLevel" AS "gradeLevel",
+      c."academicYear" AS "academicYear",
+      tu."fullName" AS "teacherName"
+    FROM school_user.classes c
+    JOIN school_user.teachers t
+      ON t.id = c."classTeacherId"
+    JOIN school_user.users tu
+      ON tu.id = t."userId"
+    WHERE c.id = ${classId}
+      AND tu."keycloakId" = ${keycloakId}
+      AND c."isActive" = true
+      AND t."isActive" = true
+      AND tu."isActive" = true
+    LIMIT 1
+  `;
+  return rows[0] ?? null;
+}
+/** Get an active class if the logged-in parent has an active linked student in it. */
+export async function getCommunityClassForParent(classId, keycloakId) {
+  const rows = await prisma.$queryRaw`
+    SELECT
+      c.id AS "classId",
+      c."schoolId" AS "schoolId",
+      c."className" AS "className",
+      c."gradeLevel" AS "gradeLevel",
+      c."academicYear" AS "academicYear",
+      tu."fullName" AS "teacherName"
+    FROM school_user.classes c
+    LEFT JOIN school_user.teachers t
+      ON t.id = c."classTeacherId"
+    LEFT JOIN school_user.users tu
+      ON tu.id = t."userId"
+    WHERE c.id = ${classId}
+      AND c."isActive" = true
+      AND EXISTS (
+        SELECT 1
+        FROM school_user.students s
+        JOIN school_user.parents p
+          ON p.id = s."parentId"
+        JOIN school_user.users pu
+          ON pu.id = p."userId"
+        WHERE s."classId" = c.id
+          AND s."isActive" = true
+          AND p."isActive" = true
+          AND pu."isActive" = true
+          AND pu."keycloakId" = ${keycloakId}
+      )
+    LIMIT 1
+  `;
+  return rows[0] ?? null;
+}
+/** Get active students and their linked active parents in a class. */
+export async function getCommunityMembers(classId) {
+  return await prisma.$queryRaw`
+    SELECT
+      pu.id AS "parentUserId",
+      pu."fullName" AS "parentName",
+      s.id AS "studentId",
+      su."fullName" AS "studentName"
+    FROM school_user.students s
+    JOIN school_user.users su
+      ON su.id = s."userId"
+    JOIN school_user.parents p
+      ON p.id = s."parentId"
+    JOIN school_user.users pu
+      ON pu.id = p."userId"
+    WHERE s."classId" = ${classId}
+      AND s."isActive" = true
+      AND su."isActive" = true
+      AND p."isActive" = true
+      AND pu."isActive" = true
+    ORDER BY pu."fullName", su."fullName"
+  `;
+}
