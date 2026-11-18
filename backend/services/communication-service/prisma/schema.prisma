@@ -85,3 +85,37 @@ model ConversationRead {
   @@map("conversation_reads")
   @@schema("communication")
 }
+
+
+/// Messages posted in a class community.
+model ClassCommunityMessage {
+  id           String     @id @default(uuid())
+  schoolId     String
+  classId      String
+  senderUserId String
+  senderName   String
+  senderRole   SenderRole
+  body         String     @default("")
+  createdAt    DateTime   @default(now())
+
+  reads ClassCommunityRead[]
+
+  @@index([classId, createdAt])
+  @@map("class_community_messages")
+  @@schema("communication")
+}
+
+/// Records whether a linked parent has read a particular community message.
+/// One parent is counted only once per message.
+model ClassCommunityRead {
+  id           String               @id @default(uuid())
+  messageId    String
+  message      ClassCommunityMessage @relation(fields: [messageId], references: [id])
+  parentUserId String
+  readAt       DateTime             @default(now())
+
+  @@unique([messageId, parentUserId])
+  @@index([parentUserId])
+  @@map("class_community_reads")
+  @@schema("communication")
+}

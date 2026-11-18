@@ -1,16 +1,26 @@
 import { Router } from "express";
 import { auth, rbac } from "@vidyaconnect/shared";
 import * as controller from "../controllers/communication.controller.js";
-
+import * as community from "../controllers/community.controller.js";
 const router = Router();
-
 router.use(auth, rbac(["PARENT", "TEACHER"]));
-
+// Existing private parent-teacher chat routes.
 router.get("/threads", controller.getThread);
 router.get("/threads/:id/messages", controller.listMessages);
 router.post("/threads/:id/messages", controller.sendMessage);
 router.post("/threads/:id/read", controller.markRead);
-
-// No PUT, PATCH or DELETE on purpose: messages are insert-only (audit).
-
+// Class Community routes.
+router.get("/classes/:classId", community.getCommunityClass);
+router.get("/classes/:classId/members", community.getCommunityMembers);
+router.get("/classes/:classId/messages", community.getCommunityMessages);
+router.post("/classes/:classId/messages", community.sendCommunityMessage);
+router.post(
+  "/classes/:classId/messages/:messageId/read",
+  community.markCommunityMessageRead
+);
+router.get(
+  "/classes/:classId/messages/:messageId/readers",
+  community.getCommunityMessageReaders
+);
+// Messages are insert-only: no PUT, PATCH or DELETE endpoints.
 export default router;
