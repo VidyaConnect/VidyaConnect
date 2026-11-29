@@ -14,3 +14,9 @@ export const sendMessage = async (req, res) => {
 
 export const markRead = async (req, res) =>
   successResponse(res, await service.markRead(req.user, req.params.id));
+
+export const listClassInbox = async (req, res) =>
+  successResponse(
+    res,
+    await service.listClassInbox(req.user, req.params.classId)
+  );

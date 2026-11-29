@@ -77,7 +77,7 @@ export function InboxScreen() {
 
           {!loading && !error && filtered.length === 0 && (
             <div className="p-10 text-center text-sm text-vc-text-2">
-              No chats found. Open the class community and pick a parent to start one.
+              No private chats yet. Open the class community and pick a parent to start one.
             </div>
           )}
 
@@ -85,8 +85,8 @@ export function InboxScreen() {
             !error &&
             filtered.map((c) => (
               <Link
-                key={c.parentId}
-                href={`/classes/${classId}/messages/${c.parentId}`}
+                key={c.threadId}
+                href={`/classes/${classId}/messages/${c.studentId}`}
                 className="mb-1.5 flex items-center gap-3 rounded-xl border border-transparent bg-vc-surface px-3 py-3 transition hover:border-vc-border hover:shadow-sm focus-visible:outline-2 focus-visible:outline-vc-primary"
               >
                 <Avatar name={c.parentName} size={44} />

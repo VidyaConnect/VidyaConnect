@@ -6,13 +6,8 @@ import type {
   ClassMember,
   ConversationRef,
   ConversationSummary,
+  PrivateThread,
 } from "../types/communication";
-
-import {
-  mockDirectMessagesPerera,
-  mockInboxSeed,
-  mockMembers,
-} from "../data/mockCommunity";
 
 import { fetchWithAuth } from "@/services/fetchWithAuth";
 
@@ -24,6 +19,37 @@ interface ApiResponse<T> {
   success: boolean;
   message?: string;
   data: T;
+}
+
+interface ApiCommunity {
+  classId: string;
+  name: string;
+  teacherName?: string;
+  memberCount?: number;
+}
+
+interface ApiClassMember {
+  id: string;
+  parentId: string;
+  parentName: string;
+  studentName: string;
+}
+
+interface ApiMessage {
+  id: string;
+  senderRole: string;
+  senderName?: string;
+  body?: string;
+  createdAt?: string;
+  sentAt?: string;
+  attachments?: {
+    id: string;
+    name?: string;
+    fileName?: string;
+    sizeLabel?: string;
+  }[];
+  recipientCount?: number;
+  readCount?: number;
 }
 
 async function apiRequest<T>(
@@ -47,7 +73,10 @@ async function apiRequest<T>(
   return result.data;
 }
 
-function mapMessage(message: any): ChatMessage {
+function mapMessage(message: ApiMessage): ChatMessage {
+  const sentAt = message.createdAt || message.sentAt;
+  if (!sentAt) throw new Error("Message response is missing its timestamp.");
+
   return {
     id: message.id,
     senderRole:
@@ -56,23 +85,21 @@ function mapMessage(message: any): ChatMessage {
         : "teacher",
     senderName: message.senderName || "Unknown",
     body: message.body || "",
-    sentAt: message.createdAt || message.sentAt,
+    sentAt,
     status: "sent",
-    attachments: [],
+    attachments: (message.attachments || []).map((attachment) => ({
+      id: attachment.id,
+      name: attachment.name || attachment.fileName || "Attachment",
+      sizeLabel: attachment.sizeLabel || "",
+    })),
     recipientCount: message.recipientCount,
     readCount: message.readCount,
   };
 }
 
-// Existing private-chat mock data is retained until its API integration.
-const inboxState = mockInboxSeed.map((item) => ({ ...item }));
-
-const wait = (ms: number) =>
-  new Promise((resolve) => setTimeout(resolve, ms));
-
 export const communicationService = {
   async getCommunity(classId: string): Promise<ClassCommunity> {
-    const data = await apiRequest<any>(
+    const data = await apiRequest<ApiCommunity>(
       `/classes/${encodeURIComponent(classId)}`
     );
 
@@ -86,12 +113,13 @@ export const communicationService = {
   },
 
   async getMembers(classId: string): Promise<ClassMember[]> {
-    const data = await apiRequest<any[]>(
+    const data = await apiRequest<ApiClassMember[]>(
       `/classes/${encodeURIComponent(classId)}/members`
     );
 
     return data.map((member) => ({
       id: member.id,
+      parentId: member.parentId,
       parentName: member.parentName,
       studentName: member.studentName,
       relation: "Guardian",
@@ -100,18 +128,18 @@ export const communicationService = {
 
   async getMessages(ref: ConversationRef): Promise<ChatMessage[]> {
     if (ref.kind === "community") {
-      const data = await apiRequest<any[]>(
+      const data = await apiRequest<ApiMessage[]>(
         `/classes/${encodeURIComponent(ref.classId)}/messages`
       );
 
       return data.map(mapMessage);
     }
 
-    // Private parent-teacher chat remains unchanged for now.
-    await wait(300);
-    return ref.parentId === "p-perera"
-      ? mockDirectMessagesPerera
-      : [];
+    if (!ref.threadId) throw new Error("A private thread ID is required.");
+    const data = await apiRequest<ApiMessage[]>(
+      `/threads/${encodeURIComponent(ref.threadId)}/messages`
+    );
+    return data.map(mapMessage);
   },
 
   async sendMessage(
@@ -126,7 +154,7 @@ export const communicationService = {
         );
       }
 
-      const data = await apiRequest<any>(
+      const data = await apiRequest<ApiMessage>(
         `/classes/${encodeURIComponent(ref.classId)}/messages`,
         {
           method: "POST",
@@ -137,28 +165,21 @@ export const communicationService = {
       return mapMessage(data);
     }
 
-    // Existing private-chat mock sending is retained.
-    await wait(500);
-
-    const preview = body || attachments[0]?.name || "Attachment";
-    const row = inboxState.find(
-      (item) => item.parentId === ref.parentId
-    );
-
-    if (row) {
-      row.lastMessage = `You: ${preview}`;
-      row.lastMessageAt = new Date().toISOString();
+    if (!ref.threadId) throw new Error("A private thread ID is required.");
+    if (attachments.length > 0) {
+      throw new Error(
+        "File attachments are not connected yet. Please send text only."
+      );
     }
 
-    return {
-      id: `srv-${Date.now()}`,
-      senderRole: "teacher",
-      senderName: "Mrs. Silva",
-      body,
-      sentAt: new Date().toISOString(),
-      status: "sent",
-      attachments,
-    };
+    const data = await apiRequest<ApiMessage>(
+      `/threads/${encodeURIComponent(ref.threadId)}/messages`,
+      {
+        method: "POST",
+        body: JSON.stringify({ body }),
+      }
+    );
+    return mapMessage(data);
   },
 
   async markCommunityMessageRead(
@@ -172,49 +193,21 @@ export const communicationService = {
   },
 
   async getInbox(classId: string): Promise<ConversationSummary[]> {
-    await wait(200);
-
-    return inboxState
-      .map((item) => {
-        const member = mockMembers.find(
-          (person) => person.id === item.parentId
-        );
-
-        if (!member) return null;
-
-        return {
-          parentId: item.parentId,
-          parentName: member.parentName,
-          studentName: member.studentName,
-          relation: member.relation,
-          lastMessage: item.lastMessage,
-          lastMessageAt: item.lastMessageAt,
-          unreadCount: item.unreadCount,
-        };
-      })
-      .filter((item): item is ConversationSummary => item !== null)
-      .sort(
-        (a, b) =>
-          new Date(b.lastMessageAt).getTime() -
-          new Date(a.lastMessageAt).getTime()
-      );
+    return apiRequest<ConversationSummary[]>(
+      `/classes/${encodeURIComponent(classId)}/inbox`
+    );
   },
 
-  async markRead(classId: string, parentId: string): Promise<void> {
-    const row = inboxState.find((item) => item.parentId === parentId);
-    if (row) row.unreadCount = 0;
+  async getThread(studentId: string): Promise<PrivateThread> {
+    return apiRequest<PrivateThread>(
+      `/threads?studentId=${encodeURIComponent(studentId)}`
+    );
   },
 
-  async getMember(
-    classId: string,
-    parentId: string
-  ): Promise<ClassMember> {
-    await wait(200);
-
-    const found = mockMembers.find((member) => member.id === parentId);
-
-    if (!found) throw new Error("Member not found");
-
-    return found;
+  async markRead(threadId: string): Promise<void> {
+    await apiRequest(
+      `/threads/${encodeURIComponent(threadId)}/read`,
+      { method: "POST" }
+    );
   },
 };

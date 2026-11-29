@@ -6,27 +6,63 @@ export function useInbox(classId: string) {
   const [chats, setChats] = useState<ConversationSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [loadedClassId, setLoadedClassId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setError(null);
+    if (!classId) return;
+    setLoading(true);
     try {
-      setChats(await communicationService.getInbox(classId));
+      const nextChats = await communicationService.getInbox(classId);
+      setChats(nextChats);
+      setError(null);
+      setLoadedClassId(classId);
     } catch {
       setError("Could not load chats.");
+      setLoadedClassId(classId);
     } finally {
       setLoading(false);
     }
   }, [classId]);
 
   useEffect(() => {
-    load();
+    if (!classId) return;
+    let active = true;
+    const refresh = async () => {
+      try {
+        const nextChats = await communicationService.getInbox(classId);
+        if (!active) return;
+        setChats(nextChats);
+        setError(null);
+        setLoadedClassId(classId);
+      } catch {
+        if (!active) return;
+        setError("Could not load chats.");
+        setLoadedClassId(classId);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    void refresh();
     // Refresh when the tab regains focus, so new messages show up.
     const onFocus = () => void load();
     window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [load]);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [classId, load]);
 
-  const totalUnread = chats.reduce((sum, c) => sum + c.unreadCount, 0);
+  const visibleChats = loadedClassId === classId ? chats : [];
+  const visibleLoading = Boolean(classId) && (loading || loadedClassId !== classId);
+  const visibleError = loadedClassId === classId ? error : null;
+  const totalUnread = visibleChats.reduce((sum, c) => sum + c.unreadCount, 0);
 
-  return { chats, loading, error, reload: load, totalUnread };
+  return {
+    chats: visibleChats,
+    loading: visibleLoading,
+    error: visibleError,
+    reload: load,
+    totalUnread,
+  };
 }
