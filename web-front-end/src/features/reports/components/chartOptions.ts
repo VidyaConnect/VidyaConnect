@@ -193,11 +193,19 @@ export function heatmapOption(data: SchoolAdminReport['heatmap']): EChartsOption
 
 export function announcementReachOption(data: SchoolAdminReport['announcementReach']): EChartsOption {
   return {
-    color: [NAVY, GREEN],
+    color: [NAVY],
     tooltip: { trigger: 'axis' },
-    legend: { bottom: 0 },
-    grid,
-    xAxis: { type: 'category', data: data.map((d) => d.title) },
+    grid: { ...grid, bottom: 70 },
+    xAxis: {
+      type: 'category',
+      data: data.map((d) => d.title),
+      axisLabel: {
+        interval: 0,
+        rotate: 25,
+        width: 90,
+        overflow: 'truncate',
+      },
+    },
     yAxis: {
       type: 'value',
       max: 100,
@@ -205,8 +213,12 @@ export function announcementReachOption(data: SchoolAdminReport['announcementRea
       splitLine: { lineStyle: { color: GRID_LINE } },
     },
     series: [
-      { name: 'Read', type: 'bar', data: data.map((d) => d.read) },
-      { name: 'Confirmed', type: 'bar', data: data.map((d) => d.confirmed) },
+      {
+        name: 'Read',
+        type: 'bar',
+        data: data.map((d) => d.read),
+        label: { show: true, position: 'top', formatter: '{c}%' },
+      },
     ],
   }
 }

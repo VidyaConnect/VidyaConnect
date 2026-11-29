@@ -49,7 +49,7 @@ export interface SchoolAdminReport {
   classComparison: { className: string; rate: number }[]
   heatmap: { date: string; rate: number }[] // date = YYYY-MM-DD
   statusSplit: { status: string; count: number }[]
-  announcementReach: { title: string; read: number; confirmed: number }[]
+  announcementReach: { title: string; read: number }[]
   consentResponses: {
     form: string
     submitted: number

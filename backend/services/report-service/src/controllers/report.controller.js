@@ -3,6 +3,7 @@ import { error } from "@vidyaconnect/shared";
 import { fetchSystemSummary, fetchSchoolAccounts } from "../clients/schoolUser.client.js";
 import { fetchSchoolAttendanceSummary } from "../clients/attendance.client.js";
 import { fetchConsentSummary } from "../clients/consent.client.js";
+import { fetchAnnouncementReach } from "../clients/announcement.client.js";
 
 const ALLOWED_DAYS = [7, 30, 90];
 
@@ -50,6 +51,14 @@ export async function schoolAdminAccounts(req, res) {
 export async function schoolAdminConsent(req, res) {
   try {
     return res.json(await fetchConsentSummary(req.headers.authorization));
+  } catch (err) {
+    return fail(res, err);
+  }
+}
+
+export async function schoolAdminAnnouncements(req, res) {
+  try {
+    return res.json(await fetchAnnouncementReach(req.headers.authorization));
   } catch (err) {
     return fail(res, err);
   }
