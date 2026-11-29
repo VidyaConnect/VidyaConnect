@@ -7,6 +7,7 @@ import { formatTime } from "../utils/buildChatItems";
 interface Props {
   message: ChatMessage;
   onRetry: (messageId: string) => void;
+  showSenderName?: boolean;
 }
 
 const statusGlyph: Record<MessageStatus, string> = {
@@ -17,13 +18,16 @@ const statusGlyph: Record<MessageStatus, string> = {
   failed: "!"
 };
 
-export function MessageBubble({ message, onRetry }: Props) {
-  const isMine = message.senderRole === "parent";
+export function MessageBubble({ message, onRetry, showSenderName = false }: Props) {
+  const isMine = message.isMine ?? message.senderRole === "parent";
   const failed = message.status === "failed";
 
   return (
     <View style={[styles.row, isMine ? styles.rowMine : styles.rowTheirs]}>
       <View style={[styles.bubble, isMine ? styles.bubbleMine : styles.bubbleTheirs, failed && styles.bubbleFailed]}>
+        {showSenderName && !isMine ? (
+          <Text style={styles.senderName}>{message.senderName}</Text>
+        ) : null}
         {!!message.body && (
           <Text style={styles.body} selectable>
             {message.body}
@@ -93,6 +97,7 @@ const styles = StyleSheet.create({
   },
   bubbleFailed: { opacity: 0.6 },
   body: { color: colors.surface, fontSize: 15, lineHeight: 21 },
+  senderName: { color: "#b9d8ff", fontSize: 12, fontWeight: "700", marginBottom: 4 },
   file: {
     flexDirection: "row",
     alignItems: "center",

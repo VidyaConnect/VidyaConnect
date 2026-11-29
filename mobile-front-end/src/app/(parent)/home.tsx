@@ -338,7 +338,7 @@ export default function ParentHomePage() {
                 {/* Messages (navy stripe) */}
         <Pressable
           style={styles.messagesCard}
-          onPress={() => router.push("/messages/thread-1")}
+          onPress={() => router.push("/messages")}
           accessibilityRole="button"
           accessibilityLabel="Open messages"
         >
@@ -356,7 +356,7 @@ export default function ParentHomePage() {
           <Pressable
             style={styles.messagesLink}
             hitSlop={8}
-            onPress={() => router.push("/messages/thread-1")}
+            onPress={() => router.push("/messages")}
           >
             <Text style={styles.messagesLinkText}>Open</Text>
             <Ionicons name="chevron-forward" size={16} color={colors.navy} />

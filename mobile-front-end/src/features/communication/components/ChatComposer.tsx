@@ -12,9 +12,10 @@ const MAX_BYTES = 10 * 1024 * 1024;
 interface Props {
   onSend: (text: string, files: PickedFile[]) => void;
   disabled?: boolean;
+  allowAttachments?: boolean;
 }
 
-export function ChatComposer({ onSend, disabled }: Props) {
+export function ChatComposer({ onSend, disabled, allowAttachments = true }: Props) {
   const [text, setText] = useState("");
   const [files, setFiles] = useState<PickedFile[]>([]);
   const insets = useSafeAreaInsets();
@@ -64,7 +65,7 @@ export function ChatComposer({ onSend, disabled }: Props) {
 
   return (
     <View style={[styles.container, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-      {files.length > 0 && (
+      {allowAttachments && files.length > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {files.map((f, i) => (
             <View key={`${f.name}-${i}`} style={styles.chip}>
@@ -83,15 +84,17 @@ export function ChatComposer({ onSend, disabled }: Props) {
       )}
 
       <View style={styles.row}>
-        <Pressable
-          onPress={pickFiles}
-          disabled={disabled}
-          accessibilityRole="button"
-          accessibilityLabel="Attach a file"
-          style={({ pressed }) => [styles.attach, pressed && styles.attachPressed]}
-        >
-          <Ionicons name="attach" size={24} color={colors.primary} />
-        </Pressable>
+        {allowAttachments ? (
+          <Pressable
+            onPress={pickFiles}
+            disabled={disabled}
+            accessibilityRole="button"
+            accessibilityLabel="Attach a file"
+            style={({ pressed }) => [styles.attach, pressed && styles.attachPressed]}
+          >
+            <Ionicons name="attach" size={24} color={colors.primary} />
+          </Pressable>
+        ) : null}
 
         <TextInput
           style={styles.input}
