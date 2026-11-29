@@ -1,5 +1,7 @@
 import { prisma } from "../config/prisma.js";
 import {
+  getCommunityClassForTeacher,
+  getCommunityMembers,
   getChildForParent,
   getStudentForTeacher,
   getUserByKeycloakId
@@ -208,4 +210,96 @@ export async function markRead(user, threadId) {
     update: { lastReadAt: new Date() }
   });
   return { threadId: convo.id, read: true };
+}
+
+/** List existing private conversations with active members of this teacher's class. */
+export async function listClassInbox(user, classId) {
+  if (user.role !== "TEACHER") {
+    throw httpError(403, "Only teachers can view a class inbox");
+  }
+
+  const [classInfo, teacher] = await Promise.all([
+    getCommunityClassForTeacher(classId, user.userId),
+    getUserByKeycloakId(user.userId)
+  ]);
+  if (!classInfo) {
+    throw httpError(403, "You do not have access to this class inbox");
+  }
+  if (!teacher) {
+    throw httpError(403, "Account is not set up in the school system");
+  }
+
+  const members = await getCommunityMembers(classInfo.classId);
+  if (members.length === 0) return [];
+
+  const conversations = await prisma.conversation.findMany({
+    where: {
+      schoolId: classInfo.schoolId,
+      classId: classInfo.classId,
+      teacherUserId: teacher.id,
+      messages: { some: {} },
+      OR: members.map((member) => ({
+        studentId: member.studentId,
+        parentUserId: member.parentUserId
+      }))
+    },
+    include: {
+      messages: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        include: { attachments: true }
+      },
+      reads: {
+        where: { userId: teacher.id },
+        select: { lastReadAt: true }
+      }
+    }
+  });
+
+  const memberByStudentId = new Map(
+    members.map((member) => [member.studentId, member])
+  );
+
+  const summaries = await Promise.all(
+    conversations.map(async (convo) => {
+      const member = memberByStudentId.get(convo.studentId);
+      const lastMessage = convo.messages[0];
+      if (!member || !lastMessage) return null;
+
+      const lastReadAt = convo.reads[0]?.lastReadAt;
+      const unreadCount = await prisma.message.count({
+        where: {
+          conversationId: convo.id,
+          senderRole: "PARENT",
+          ...(lastReadAt ? { createdAt: { gt: lastReadAt } } : {})
+        }
+      });
+
+      const messagePreview =
+        lastMessage.body || (lastMessage.attachments.length ? "Attachment" : "");
+
+      return {
+        threadId: convo.id,
+        studentId: member.studentId,
+        parentId: member.parentUserId,
+        parentName: member.parentName,
+        studentName: member.studentName,
+        relation: "Guardian",
+        lastMessage:
+          lastMessage.senderRole === "TEACHER"
+            ? `You: ${messagePreview}`
+            : messagePreview,
+        lastMessageAt: lastMessage.createdAt.toISOString(),
+        unreadCount
+      };
+    })
+  );
+
+  return summaries
+    .filter((summary) => summary !== null)
+    .sort(
+      (a, b) =>
+        new Date(b.lastMessageAt).getTime() -
+        new Date(a.lastMessageAt).getTime()
+    );
 }

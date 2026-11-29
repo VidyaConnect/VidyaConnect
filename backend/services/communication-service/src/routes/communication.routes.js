@@ -9,6 +9,7 @@ router.get("/threads", controller.getThread);
 router.get("/threads/:id/messages", controller.listMessages);
 router.post("/threads/:id/messages", controller.sendMessage);
 router.post("/threads/:id/read", controller.markRead);
+router.get("/classes/:classId/inbox", controller.listClassInbox);
 // Class Community routes.
 router.get("/classes/:classId", community.getCommunityClass);
 router.get("/classes/:classId/members", community.getCommunityMembers);

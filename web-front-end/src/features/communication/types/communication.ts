@@ -32,7 +32,8 @@ export interface ClassCommunity {
 }
 
 export interface ClassMember {
-  id: string; // parent id
+  id: string; // student id
+  parentId?: string;
   parentName: string;
   studentName: string;
   relation: "Mother" | "Father" | "Guardian";
@@ -41,7 +42,15 @@ export interface ClassMember {
 export interface ConversationRef {
   kind: "community" | "direct";
   classId: string;
-  parentId?: string;
+  threadId?: string;
+}
+
+export interface PrivateThread {
+  id: string;
+  studentId: string;
+  studentName: string;
+  parentName: string;
+  className: string;
 }
 
 export type ChatListItem =
@@ -49,6 +58,8 @@ export type ChatListItem =
   | { type: "message"; id: string; message: ChatMessage };
 
 export interface ConversationSummary {
+  threadId: string;
+  studentId: string;
   parentId: string;
   parentName: string;
   studentName: string;
