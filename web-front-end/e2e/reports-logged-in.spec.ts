@@ -29,6 +29,8 @@ test.describe('School Admin reports', () => {
     await page.goto('/reports/school-admin')
     await apiCall
 
+    await expect(page.getByText('Loading reports...')).toHaveCount(0, { timeout: 20_000 })
+
     await expect(page.getByText('School reports', { exact: true })).toBeVisible()
     await expect(page.getByText('Latest attendance')).toBeVisible()
     await expect(page.getByText('Attendance trend (%)')).toBeVisible()
@@ -91,6 +93,8 @@ test.describe('Super Admin reports', () => {
     )
     await page.goto('/reports/super-admin')
     await apiCall
+
+    await expect(page.getByText('Loading reports...')).toHaveCount(0, { timeout: 20_000 })
 
     await expect(page.getByText('System reports', { exact: true })).toBeVisible()
     await expect(page.getByText('Total schools')).toBeVisible()
