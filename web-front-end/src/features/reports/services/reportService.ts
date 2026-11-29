@@ -74,6 +74,12 @@ interface SchoolConsentResponse {
   forms: { form: string; submitted: number; pending: number; overdue: number }[]
 }
 
+interface SchoolAnnouncementsResponse {
+  audience: number
+  avgRead: number | null
+  announcements: { title: string; read: number }[]
+}
+
 const delay = (ms = 300) => new Promise((resolve) => setTimeout(resolve, ms))
 
 async function mockSuperAdminReport(): Promise<SuperAdminReport> {
@@ -171,10 +177,10 @@ async function mockSchoolAdminReport(): Promise<SchoolAdminReport> {
     ],
     heatmap: buildHeatmap(),
     announcementReach: [
-      { title: 'Timetable', read: 90, confirmed: 76 },
-      { title: 'Sports', read: 84, confirmed: 60 },
-      { title: 'Fee', read: 72, confirmed: 55 },
-      { title: 'Holiday', read: 66, confirmed: 40 },
+      { title: 'Timetable', read: 90 },
+      { title: 'Sports', read: 84 },
+      { title: 'Fee', read: 72 },
+      { title: 'Holiday', read: 66 },
     ],
     statusSplit: [
       { status: 'Present', count: 1180 },
@@ -234,10 +240,11 @@ export async function getSchoolAdminReport(
   const days = { '7d': 7, '30d': 30, '90d': 90 }[filters.range]
   const params = new URLSearchParams({ days: String(days) })
   if (filters.classId !== 'all') params.set('classId', filters.classId)
-  const [real, accounts, consent] = await Promise.all([
+  const [real, accounts, consent, announcements] = await Promise.all([
     request<SchoolAttendanceResponse>(`/reports/school-admin/attendance?${params}`),
     request<SchoolAccountsResponse>('/reports/school-admin/accounts'),
     request<SchoolConsentResponse>('/reports/school-admin/consent'),
+    request<SchoolAnnouncementsResponse>('/reports/school-admin/announcements'),
   ])
 
   return {
@@ -251,6 +258,7 @@ export async function getSchoolAdminReport(
       totalAccounts: accounts.totalAccounts,
       consentResponseRate: consent.responseRate ?? 0,
       openForms: consent.openForms,
+      avgAnnouncementRead: announcements.avgRead ?? 0,
     },
     attendanceTrend: real.daily.map((d) => ({ date: d.date.slice(5), rate: d.rate })),
     heatmap: real.daily,
@@ -266,5 +274,6 @@ export async function getSchoolAdminReport(
     })),
     inactiveAccountsList: accounts.inactiveList,
     consentResponses: consent.forms,
+    announcementReach: announcements.announcements.map((a) => ({ title: a.title, read: a.read })),
   }
 }

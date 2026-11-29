@@ -105,9 +105,8 @@ export default function SchoolAdminReportsPage() {
               <KpiCard
                 label="Avg announcement read"
                 value={`${report.kpis.avgAnnouncementRead}%`}
-                sub="last 30 days"
+                sub="of parents and teachers"
                 tone="warn"
-                sample
               />
               <KpiCard
                 label="Consent response rate"
@@ -143,7 +142,7 @@ export default function SchoolAdminReportsPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-              <ChartCard title="Announcement reach (%)" sample>
+              <ChartCard title="Announcement reach (% read)">
                 <EChart option={announcementReachOption(report.announcementReach)} />
               </ChartCard>
               <ChartCard title="Consent form responses">
