@@ -67,6 +67,10 @@ export async function listCommunityMembers(user, classId) {
 /** List messages. Read statistics are returned only to teachers. */
 export async function listCommunityMessages(user, classId) {
   const classInfo = await getAuthorizedClass(user, classId);
+  const me = await getUserByKeycloakId(user.userId);
+  if (!me) {
+    throw httpError(403, "Your user account could not be found");
+  }
   const isTeacher = normalizeRole(user.role) === "TEACHER";
   const messages = await prisma.classCommunityMessage.findMany({
     where: {
@@ -80,6 +84,7 @@ export async function listCommunityMessages(user, classId) {
   if (!isTeacher) {
     return messages.map((message) => ({
       ...message,
+      isMine: message.senderUserId === me.id,
       recipientCount: undefined,
       readCount: undefined,
       unreadCount: undefined,
@@ -93,6 +98,7 @@ export async function listCommunityMessages(user, classId) {
       });
       return {
         ...message,
+        isMine: message.senderUserId === me.id,
         recipientCount,
         readCount,
         unreadCount: Math.max(0, recipientCount - readCount),

@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "../../../constants/colors";
 
@@ -6,9 +7,10 @@ interface Props {
   title: string;
   subtitle: string;
   onBack: () => void;
+  onTitlePress?: () => void;
 }
 
-export function ChatHeader({ title, subtitle, onBack }: Props) {
+export function ChatHeader({ title, subtitle, onBack, onTitlePress }: Props) {
   const insets = useSafeAreaInsets();
   const initial = title.replace(/^(Mrs?\.|Ms\.|Dr\.)\s*/i, "").charAt(0).toUpperCase() || "T";
 
@@ -29,9 +31,19 @@ export function ChatHeader({ title, subtitle, onBack }: Props) {
       </View>
 
       <View style={styles.titles}>
-        <Text style={styles.title} numberOfLines={1}>
-          {title}
-        </Text>
+        {onTitlePress ? (
+          <Pressable
+            onPress={onTitlePress}
+            accessibilityRole="button"
+            accessibilityLabel="View community members"
+            style={styles.titleButton}
+          >
+            <Text style={styles.title} numberOfLines={1}>{title}</Text>
+            <Ionicons name="chevron-down" size={15} color={colors.surface} />
+          </Pressable>
+        ) : (
+          <Text style={styles.title} numberOfLines={1}>{title}</Text>
+        )}
         <Text style={styles.subtitle} numberOfLines={1}>
           {subtitle}
         </Text>
@@ -62,6 +74,7 @@ const styles = StyleSheet.create({
   },
   avatarText: { color: colors.primaryDark, fontWeight: "800", fontSize: 16 },
   titles: { flex: 1 },
+  titleButton: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start" },
   title: { color: colors.surface, fontSize: 16, fontWeight: "700" },
   subtitle: { color: colors.headerSubtext, fontSize: 12, marginTop: 2 }
 });

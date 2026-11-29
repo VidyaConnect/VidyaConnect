@@ -19,11 +19,11 @@ import { ChatComposer } from "./ChatComposer";
 import { DateSeparator } from "./DateSeparator";
 import { MessageBubble } from "./MessageBubble";
 
-export function ChatThreadScreen({ threadId }: { threadId: string }) {
+export function ChatThreadScreen({ studentId }: { studentId: string }) {
   const router = useRouter();
   const listRef = useRef<FlatList<ChatListItem>>(null);
   const { thread, messages, loading, error, reload, sendMessage, retryMessage } =
-    useChatThread(threadId);
+    useChatThread(studentId);
 
   const items = useMemo(() => buildChatItems(messages), [messages]);
 
@@ -77,7 +77,11 @@ export function ChatThreadScreen({ threadId }: { threadId: string }) {
         />
       )}
 
-      <ChatComposer onSend={sendMessage} disabled={loading || !!error} />
+      <ChatComposer
+        onSend={sendMessage}
+        disabled={loading || !!error}
+        allowAttachments={false}
+      />
     </KeyboardAvoidingView>
   );
 }

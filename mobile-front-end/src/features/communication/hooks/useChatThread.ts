@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { communicationApi } from "../services/communicationApi";
+import {
+  communicationApi,
+  getCommunicationErrorMessage,
+} from "../services/communicationApi";
 import { Attachment, ChatMessage, ChatThreadInfo, PickedFile } from "../types/communication";
 import { formatFileSize } from "../utils/buildChatItems";
 
-export function useChatThread(threadId: string) {
+export function useChatThread(studentId: string) {
   const [thread, setThread] = useState<ChatThreadInfo | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
@@ -13,18 +16,16 @@ export function useChatThread(threadId: string) {
     setLoading(true);
     setError(null);
     try {
-      const [info, list] = await Promise.all([
-        communicationApi.getThread(threadId),
-        communicationApi.getMessages(threadId)
-      ]);
+      const info = await communicationApi.getThread(studentId);
+      const list = await communicationApi.getMessages(info.id);
       setThread(info);
       setMessages(list);
-    } catch {
-      setError("Could not load this conversation.");
+    } catch (loadError) {
+      setError(getCommunicationErrorMessage(loadError, "Could not load this conversation."));
     } finally {
       setLoading(false);
     }
-  }, [threadId]);
+  }, [studentId]);
 
   useEffect(() => {
     load();
@@ -34,8 +35,9 @@ export function useChatThread(threadId: string) {
     async (local: ChatMessage) => {
       try {
         // TODO (real API): upload each file to the file service first, then send the file ids.
+        if (!thread) return;
         const saved = await communicationApi.sendMessage(
-          threadId,
+          thread.id,
           local.body,
           local.attachments ?? []
         );
@@ -46,7 +48,7 @@ export function useChatThread(threadId: string) {
         );
       }
     },
-    [threadId]
+    [thread]
   );
 
   const sendMessage = useCallback(
@@ -64,7 +66,7 @@ export function useChatThread(threadId: string) {
 
       const local: ChatMessage = {
         id: `local-${Date.now()}`,
-        threadId,
+        threadId: thread?.id ?? studentId,
         senderRole: "parent",
         senderName: "You",
         body: text,
@@ -75,7 +77,7 @@ export function useChatThread(threadId: string) {
       setMessages((prev) => [...prev, local]);
       await deliver(local);
     },
-    [threadId, deliver]
+    [studentId, thread?.id, deliver]
   );
 
   const retryMessage = useCallback(

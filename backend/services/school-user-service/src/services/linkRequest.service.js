@@ -98,6 +98,7 @@ export const listMyChildren = async (keycloakId) => {
       orderBy: { createdAt: "asc" },
       select: {
         id: true,
+        classId: true,
         admissionNumber: true,
         user: { select: { fullName: true } },
         class: { select: { className: true, gradeLevel: true } },
@@ -119,6 +120,7 @@ export const listMyChildren = async (keycloakId) => {
 
   const linked = students.map((s) => ({
     id: s.id,
+    classId: s.classId,
     status: "LINKED",
     name: s.user.fullName,
     grade: s.class ? `${s.class.gradeLevel}-${s.class.className}` : null,
@@ -128,6 +130,7 @@ export const listMyChildren = async (keycloakId) => {
 
   const open = requests.map((r) => ({
     id: r.id,
+    classId: null,
     status: r.status, // PENDING or REJECTED
     name: null,
     grade: null,

@@ -17,6 +17,7 @@ export interface Attachment {
   sizeLabel: string;
   uri?: string;
   mimeType?: string;
+  fileId?: string;
 }
 
 export interface ChatMessage {
@@ -28,6 +29,7 @@ export interface ChatMessage {
   /** ISO timestamp. The server is the source of truth (auditable). */
   sentAt: string;
   status: MessageStatus;
+  isMine?: boolean;
   attachments?: Attachment[];
   /** Optional system note shown under the bubble, e.g. "Teacher is unavailable..." */
   deliveryNote?: string;
