@@ -3,8 +3,10 @@ import {
   getAnnouncements as getAnnouncementsRepo,
   getAnnouncementById as getAnnouncementByIdRepo,
   updateAnnouncementById as updateAnnouncementByIdRepo,
-  deleteAnnouncementById as deleteAnnouncementByIdRepo
+  deleteAnnouncementById as deleteAnnouncementByIdRepo,
+  upsertAnnouncementView as upsertAnnouncementViewRepo
 } from "../repositories/announcement.repository.js";
+import { getSchoolIdForUser } from "../clients/schoolContext.client.js";
 
 const ALLOWED_PRIORITY = new Set(["NORMAL", "URGENT", "EMERGENCY"]);
 const ALLOWED_TYPE = new Set(["SYSTEM", "SCHOOL"]);
@@ -41,7 +43,7 @@ function parseDateOrNull(value, fieldName) {
   return parsed;
 }
 
-export const createNewAnnouncement = async (announcementData) => {
+export const createNewAnnouncement = async (announcementData, user, authHeader) => {
   if (!announcementData?.title || !String(announcementData.title).trim()) {
     throw makeError("Announcement title is required", 400);
   }
@@ -50,13 +52,22 @@ export const createNewAnnouncement = async (announcementData) => {
     throw makeError("Announcement content is required", 400);
   }
 
+  const type = normalizeEnum(announcementData.type, ALLOWED_TYPE, "SCHOOL", "type");
+  let schoolId = null;
+  if (type === "SCHOOL") {
+    schoolId = user?.schoolId || (await getSchoolIdForUser(user, authHeader));
+    if (!schoolId) {
+      throw makeError("Your account is not linked to a school", 403);
+    }
+  }
+
   const payload = {
     title: String(announcementData.title).trim(),
     content: String(announcementData.content).trim(),
-    type: normalizeEnum(announcementData.type, ALLOWED_TYPE, "SCHOOL", "type"),
+    type,
     status: normalizeEnum(announcementData.status, ALLOWED_STATUS, "PUBLISHED", "status"),
     priority: normalizeEnum(announcementData.priority, ALLOWED_PRIORITY, "NORMAL", "priority"),
-    schoolId: announcementData.schoolId ?? null,
+    schoolId,
     createdByUserId: "TEMP_USER",
     attachmentId: announcementData.attachmentId ?? null,
     requiresConfirmation: Boolean(announcementData.requiresConfirmation),
@@ -152,4 +163,13 @@ export const removeAnnouncement = async (id) => {
   }
 
   return deleteAnnouncementByIdRepo(id);
+};
+
+export const recordRead = async (id, user) => {
+  const record = await getAnnouncementByIdRepo(id);
+  if (!record || record.status !== "PUBLISHED" || record.isRetracted) {
+    throw makeError("Announcement not found", 404);
+  }
+  await upsertAnnouncementViewRepo(id, user.userId, user.role);
+  return { announcementId: id, read: true };
 };
