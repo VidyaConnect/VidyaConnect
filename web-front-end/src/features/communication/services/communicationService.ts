@@ -1,135 +1,220 @@
-import {
+
+import type {
   Attachment,
   ChatMessage,
   ClassCommunity,
   ClassMember,
   ConversationRef,
-  ConversationSummary
+  ConversationSummary,
 } from "../types/communication";
+
 import {
-  mockCommunity,
-  mockCommunityMessages,
   mockDirectMessagesPerera,
   mockInboxSeed,
-  mockMembers
+  mockMembers,
 } from "../data/mockCommunity";
-/**
- * Set to false when the communication service (port 3009) is ready, then
- * implement each function with axios. The server must stamp id + sentAt and
- * store messages immutably (audit).
- * Type "#fail" in a message to test the failed / retry state.
- */
-const USE_MOCK = true;
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+import { fetchWithAuth } from "@/services/fetchWithAuth";
 
-// Mock inbox state, kept in memory so "recent first" and "read" work during a session.
-const inboxState = mockInboxSeed.map((x) => ({ ...x }));
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_COMMUNICATION_API_BASE_URL ||
+  "http://localhost:3009/api/communication";
+
+interface ApiResponse<T> {
+  success: boolean;
+  message?: string;
+  data: T;
+}
+
+async function apiRequest<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const response = await fetchWithAuth(`${API_BASE_URL}${path}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+  const result = (await response.json()) as ApiResponse<T>;
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "Communication request failed");
+  }
+
+  return result.data;
+}
+
+function mapMessage(message: any): ChatMessage {
+  return {
+    id: message.id,
+    senderRole:
+      String(message.senderRole).toUpperCase() === "PARENT"
+        ? "parent"
+        : "teacher",
+    senderName: message.senderName || "Unknown",
+    body: message.body || "",
+    sentAt: message.createdAt || message.sentAt,
+    status: "sent",
+    attachments: [],
+    recipientCount: message.recipientCount,
+    readCount: message.readCount,
+  };
+}
+
+// Existing private-chat mock data is retained until its API integration.
+const inboxState = mockInboxSeed.map((item) => ({ ...item }));
+
+const wait = (ms: number) =>
+  new Promise((resolve) => setTimeout(resolve, ms));
 
 export const communicationService = {
   async getCommunity(classId: string): Promise<ClassCommunity> {
-    if (USE_MOCK) {
-      await wait(300);
-      return { ...mockCommunity, classId, memberCount: mockMembers.length };
-    }
-    throw new Error("Not implemented: GET /communication/classes/:classId");
-  },
+    const data = await apiRequest<any>(
+      `/classes/${encodeURIComponent(classId)}`
+    );
 
-    async getInbox(classId: string): Promise<ConversationSummary[]> {
-    if (USE_MOCK) {
-      await wait(300);
-      return inboxState
-        .map((i) => {
-          const m = mockMembers.find((x) => x.id === i.parentId)!;
-          return {
-            parentId: i.parentId,
-            parentName: m.parentName,
-            studentName: m.studentName,
-            relation: m.relation,
-            lastMessage: i.lastMessage,
-            lastMessageAt: i.lastMessageAt,
-            unreadCount: i.unreadCount
-          };
-        })
-        .sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
-    }
-    throw new Error("Not implemented: GET /communication/classes/:classId/inbox");
-  },
-
-  async markRead(classId: string, parentId: string): Promise<void> {
-    if (USE_MOCK) {
-      const row = inboxState.find((i) => i.parentId === parentId);
-      if (row) row.unreadCount = 0;
-      return;
-    }
-    throw new Error("Not implemented: POST /communication/.../read");
+    return {
+      classId: data.classId,
+      name: data.name,
+      title: `${data.name} Community`,
+      teacherName: data.teacherName || "Teacher",
+      memberCount: data.memberCount || 0,
+    };
   },
 
   async getMembers(classId: string): Promise<ClassMember[]> {
-    if (USE_MOCK) {
-      await wait(300);
-      return mockMembers;
-    }
-    throw new Error("Not implemented: GET /communication/classes/:classId/members");
-  },
+    const data = await apiRequest<any[]>(
+      `/classes/${encodeURIComponent(classId)}/members`
+    );
 
-  async getMember(classId: string, parentId: string): Promise<ClassMember> {
-    if (USE_MOCK) {
-      await wait(200);
-      const found = mockMembers.find((m) => m.id === parentId);
-      if (!found) throw new Error("Member not found");
-      return found;
-    }
-    throw new Error("Not implemented: GET /communication/classes/:classId/members/:parentId");
+    return data.map((member) => ({
+      id: member.id,
+      parentName: member.parentName,
+      studentName: member.studentName,
+      relation: "Guardian",
+    }));
   },
 
   async getMessages(ref: ConversationRef): Promise<ChatMessage[]> {
-    if (USE_MOCK) {
-      await wait(500);
-      if (ref.kind === "community") return mockCommunityMessages;
-      return ref.parentId === "p-perera" ? mockDirectMessagesPerera : [];
+    if (ref.kind === "community") {
+      const data = await apiRequest<any[]>(
+        `/classes/${encodeURIComponent(ref.classId)}/messages`
+      );
+
+      return data.map(mapMessage);
     }
-    throw new Error("Not implemented: GET messages");
+
+    // Private parent-teacher chat remains unchanged for now.
+    await wait(300);
+    return ref.parentId === "p-perera"
+      ? mockDirectMessagesPerera
+      : [];
   },
 
-    async sendMessage(
+  async sendMessage(
     ref: ConversationRef,
     body: string,
     attachments: Attachment[]
   ): Promise<ChatMessage> {
-    if (USE_MOCK) {
-      await wait(700);
-      if (body.includes("#fail")) throw new Error("Simulated failure");
-
-      if (ref.kind === "direct") {
-        const preview = body || attachments[0]?.name || "Attachment";
-        const row = inboxState.find((i) => i.parentId === ref.parentId);
-        if (row) {
-          row.lastMessage = `You: ${preview}`;
-          row.lastMessageAt = new Date().toISOString();
-        } else if (ref.parentId) {
-          inboxState.push({
-            parentId: ref.parentId,
-            lastMessage: `You: ${preview}`,
-            lastMessageAt: new Date().toISOString(),
-            unreadCount: 0
-          });
-        }
+    if (ref.kind === "community") {
+      if (attachments.length > 0) {
+        throw new Error(
+          "File attachments are not connected yet. Please send text only."
+        );
       }
 
-      return {
-        id: `srv-${Date.now()}`,
-        senderRole: "teacher",
-        senderName: "Mrs. Silva",
-        body,
-        sentAt: new Date().toISOString(),
-        status: "sent",
-        attachments,
-        ...(ref.kind === "community"
-          ? { recipientCount: mockMembers.length, readCount: 0 }
-          : {})
-      };
+      const data = await apiRequest<any>(
+        `/classes/${encodeURIComponent(ref.classId)}/messages`,
+        {
+          method: "POST",
+          body: JSON.stringify({ body }),
+        }
+      );
+
+      return mapMessage(data);
     }
-    throw new Error("Not implemented: POST message");
-  }
+
+    // Existing private-chat mock sending is retained.
+    await wait(500);
+
+    const preview = body || attachments[0]?.name || "Attachment";
+    const row = inboxState.find(
+      (item) => item.parentId === ref.parentId
+    );
+
+    if (row) {
+      row.lastMessage = `You: ${preview}`;
+      row.lastMessageAt = new Date().toISOString();
+    }
+
+    return {
+      id: `srv-${Date.now()}`,
+      senderRole: "teacher",
+      senderName: "Mrs. Silva",
+      body,
+      sentAt: new Date().toISOString(),
+      status: "sent",
+      attachments,
+    };
+  },
+
+  async markCommunityMessageRead(
+    classId: string,
+    messageId: string
+  ): Promise<void> {
+    await apiRequest(
+      `/classes/${encodeURIComponent(classId)}/messages/${encodeURIComponent(messageId)}/read`,
+      { method: "POST" }
+    );
+  },
+
+  async getInbox(classId: string): Promise<ConversationSummary[]> {
+    await wait(200);
+
+    return inboxState
+      .map((item) => {
+        const member = mockMembers.find(
+          (person) => person.id === item.parentId
+        );
+
+        if (!member) return null;
+
+        return {
+          parentId: item.parentId,
+          parentName: member.parentName,
+          studentName: member.studentName,
+          relation: member.relation,
+          lastMessage: item.lastMessage,
+          lastMessageAt: item.lastMessageAt,
+          unreadCount: item.unreadCount,
+        };
+      })
+      .filter((item): item is ConversationSummary => item !== null)
+      .sort(
+        (a, b) =>
+          new Date(b.lastMessageAt).getTime() -
+          new Date(a.lastMessageAt).getTime()
+      );
+  },
+
+  async markRead(classId: string, parentId: string): Promise<void> {
+    const row = inboxState.find((item) => item.parentId === parentId);
+    if (row) row.unreadCount = 0;
+  },
+
+  async getMember(
+    classId: string,
+    parentId: string
+  ): Promise<ClassMember> {
+    await wait(200);
+
+    const found = mockMembers.find((member) => member.id === parentId);
+
+    if (!found) throw new Error("Member not found");
+
+    return found;
+  },
 };
