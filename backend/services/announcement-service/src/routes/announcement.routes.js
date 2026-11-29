@@ -5,7 +5,8 @@ import {
   getAllAnnouncements,
   getAnnouncementById,
   updateAnnouncement,
-  deleteAnnouncement
+  deleteAnnouncement,
+  markAnnouncementRead
 } from "../controllers/announcement.controller.js";
 
 const router = express.Router();
@@ -18,6 +19,6 @@ router.get("/", auth, rbac(ALL_ROLES), getAllAnnouncements);
 router.get("/:id", auth, rbac(ALL_ROLES), getAnnouncementById);
 router.put("/:id", auth, rbac(MANAGE_ROLES), updateAnnouncement);
 router.delete("/:id", auth, rbac(MANAGE_ROLES), deleteAnnouncement);
-
+router.post("/:id/view", auth, rbac(["PARENT", "TEACHER"]), markAnnouncementRead);
 
 export default router;

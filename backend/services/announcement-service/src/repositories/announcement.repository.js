@@ -32,3 +32,11 @@ export const deleteAnnouncementById = async (id) => {
     where: { id }
   });
 };
+
+export const upsertAnnouncementView = async (announcementId, userId, role) => {
+  return prisma.announcementView.upsert({
+    where: { announcementId_userId: { announcementId, userId } },
+    create: { announcementId, userId, role },
+    update: {}
+  });
+};

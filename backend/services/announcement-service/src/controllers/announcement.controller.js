@@ -3,7 +3,8 @@ import {
   listAnnouncements,
   getAnnouncement,
   editAnnouncement,
-  removeAnnouncement
+  removeAnnouncement,
+  recordRead
 } from "../services/announcement.service.js";
 
 function sendError(res, error) {
@@ -16,7 +17,7 @@ function sendError(res, error) {
 
 export const createAnnouncement = async (req, res) => {
   try {
-    const created = await createNewAnnouncement(req.body);
+    const created = await createNewAnnouncement(req.body, req.user, req.headers.authorization);
     return res.status(201).json({
       success: true,
       data: created
@@ -75,6 +76,16 @@ export const deleteAnnouncement = async (req, res) => {
     });
   } catch (error) {
     console.error("Delete announcement error:", error);
+    return sendError(res, error);
+  }
+};
+
+export const markAnnouncementRead = async (req, res) => {
+  try {
+    const result = await recordRead(req.params.id, req.user);
+    return res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    console.error("Mark announcement read error:", error);
     return sendError(res, error);
   }
 };
