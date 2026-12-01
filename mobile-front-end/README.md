@@ -17,6 +17,10 @@ This folder contains the React Native mobile frontend for VidyaConnect using Exp
    npm run start
    ```
 
+The mobile app derives the communication API URL from `EXPO_PUBLIC_API_BASE_URL` and
+uses port `3009`. If the communication service is hosted elsewhere, set
+`EXPO_PUBLIC_COMMUNICATION_API_BASE_URL` to its `/api/communication` URL.
+
 ## Project structure
 
 - `src/app` - Expo Router pages and route layout

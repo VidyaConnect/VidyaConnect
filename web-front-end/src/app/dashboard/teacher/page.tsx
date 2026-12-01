@@ -1,11 +1,17 @@
+
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { fetchWithAuth } from '@/services/fetchWithAuth'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import SubNav from '@/components/SubNav'
 import Topbar from '@/components/Topbar'
 import { teacherMenu } from '@/components/portalMenus'
 import { useAuth } from '@/features/auth/hooks/userAuth'
+import { useInbox } from '@/features/communication/hooks/useInbox'
+import { Avatar } from '@/features/communication/components/Avatar'
+import { timeAgo } from '@/features/communication/utils/format'
 
 // Card 1 icon (Graduation cap)
 const CapIcon = () => (
@@ -46,6 +52,66 @@ export default function TeacherDashboard() {
   const router = useRouter()
   const { user } = useAuth()
   const [searchTerm, setSearchTerm] = useState('')
+  const [assignedClassId, setAssignedClassId] = useState<string | null>(null)
+  const [classLoading, setClassLoading] = useState(true)
+  const [classError, setClassError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const loadAssignedClass = async () => {
+      try {
+        const response = await fetchWithAuth('/api/users/me/class')
+
+        if (!response.ok) {
+          const errorResult = await response.json().catch(() => null)
+          throw new Error(
+            errorResult?.message || 'Could not load your assigned class.'
+          )
+        }
+
+        const result = await response.json()
+
+        if (!result.classId) {
+          throw new Error('No class is assigned to your account.')
+        }
+
+        setAssignedClassId(result.classId)
+      } catch (error) {
+        setClassError(
+          error instanceof Error
+            ? error.message
+            : 'Could not load your assigned class.'
+        )
+      } finally {
+        setClassLoading(false)
+      }
+    }
+
+    loadAssignedClass()
+  }, [])
+
+  // Private messaging is still mock-based and separate from Community Chat.
+  const { chats, totalUnread } = useInbox(assignedClassId ?? '')
+  const recentChats = chats.slice(0, 2)
+
+  const communityHref = assignedClassId
+    ? `/classes/${assignedClassId}/community`
+    : '#'
+
+  const inboxHref = assignedClassId
+    ? `/classes/${assignedClassId}/inbox`
+    : '#'
+
+  const teacherNavItems = teacherMenu.map((item) => {
+    if (item.label === 'Community') {
+      return { ...item, href: communityHref }
+    }
+
+    if (item.label === 'Messages') {
+      return { ...item, href: inboxHref }
+    }
+
+    return item
+  })
 
   return (
     <div className="min-h-screen bg-[#f7f8fa] font-sans text-[#25272c]">
@@ -56,13 +122,32 @@ export default function TeacherDashboard() {
           onSearch={setSearchTerm}
           searchPlaceholder="Search students, classes, or records..."
         />
-        <SubNav items={teacherMenu} />
+        <SubNav items={teacherNavItems} />
       </header>
 
-      <main className="mx-auto w-full max-w-[1480px] px-6 pb-8 pt-8">        {/* Welcome message */}
+      <main className="mx-auto w-full max-w-[1480px] px-6 pb-8 pt-8">
+        {/* Welcome message */}
         <div className="mb-6">
-          <h1 className="text-2xl font-bold leading-tight text-[#003b78]">Good morning, {user?.fullName}</h1>          <p className="mt-1.5 text-sm text-[#555962]">Here's what's happening in your classes today.</p>
+          <h1 className="text-2xl font-bold leading-tight text-[#003b78]">
+            Good morning, {user?.fullName}
+          </h1>
+          <p className="mt-1.5 text-sm text-[#555962]">
+            Here's what's happening in your classes today.
+          </p>
         </div>
+
+        {/* Assigned class loading/error message */}
+        {classLoading && (
+          <div className="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800">
+            Loading your assigned class...
+          </div>
+        )}
+
+        {!classLoading && classError && (
+          <div className="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            {classError}
+          </div>
+        )}
 
         {/* 4 Cards Grid */}
         <div className="mb-6 grid grid-cols-4 gap-4">
@@ -89,15 +174,19 @@ export default function TeacherDashboard() {
           </div>
 
           {/* Card 3: Unread Messages */}
-          <div className="flex items-center gap-4 rounded-lg border border-[#cfd4dd] bg-white p-4 shadow-sm">
+          <button
+            onClick={() => assignedClassId && router.push(inboxHref)}
+            disabled={!assignedClassId}
+            className="flex items-center gap-4 rounded-lg border border-[#cfd4dd] bg-white p-4 text-left shadow-sm transition hover:border-[#10b981] hover:shadow disabled:cursor-not-allowed disabled:opacity-60"
+          >
             <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-green-50">
               <MailIcon />
             </div>
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748b]">Unread Messages</p>
-              <h2 className="text-2xl font-bold text-[#0f172a] mt-0.5">5</h2>
+              <h2 className="text-2xl font-bold text-[#0f172a] mt-0.5">{totalUnread}</h2>
             </div>
-          </div>
+          </button>
 
           {/* Card 4: Attendance */}
           <div className="flex items-center gap-4 rounded-lg border border-[#cfd4dd] bg-white p-4 shadow-sm">
@@ -113,13 +202,17 @@ export default function TeacherDashboard() {
 
         {/* Action & Chart section */}
         <div className="mb-6 grid grid-cols-12 gap-6">
-          {/* Action buttons (left 4 columns) */}
+          {/* Action buttons */}
           <div className="col-span-4 flex flex-col gap-3">
-            <button className="flex items-center justify-center gap-2 rounded-lg bg-[#005f54] hover:bg-[#004d43] py-3 text-sm font-bold text-white shadow transition-all">
+            <button
+              onClick={() => assignedClassId && router.push(communityHref)}
+              disabled={!assignedClassId}
+              className="flex items-center justify-center gap-2 rounded-lg bg-[#005f54] hover:bg-[#004d43] py-3 text-sm font-bold text-white shadow transition-all disabled:cursor-not-allowed disabled:opacity-60"
+            >
               <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
               </svg>
-              Send Message
+              Class Community
             </button>
 
             <button className="flex items-center justify-center gap-2 rounded-lg border-2 border-[#005f54] bg-white text-[#005f54] hover:bg-slate-50 py-3 text-sm font-bold transition-all">
@@ -141,7 +234,7 @@ export default function TeacherDashboard() {
             </button>
           </div>
 
-          {/* Chart card (right 8 columns) */}
+          {/* Chart card */}
           <div className="col-span-8 rounded-lg border border-[#cfd4dd] bg-white p-5 shadow-sm flex items-center justify-around gap-6">
             <div className="relative h-28 w-28 flex items-center justify-center rounded-full" style={{
               background: 'conic-gradient(#007c6d 0% 70%, #f1f5f9 70% 100%)'
@@ -173,7 +266,7 @@ export default function TeacherDashboard() {
 
         {/* Classes Overview & Messages Grid */}
         <div className="grid grid-cols-12 gap-6">
-          {/* Table Card (left 8 columns) */}
+          {/* Table Card */}
           <div className="col-span-8 rounded-lg border border-[#cfd4dd] bg-white shadow-sm overflow-hidden flex flex-col">
             <div className="flex items-center justify-between px-5 py-4 border-b border-[#cfd4dd]">
               <h3 className="text-lg font-bold text-[#003b78]">My Classes Overview</h3>
@@ -227,36 +320,54 @@ export default function TeacherDashboard() {
             </div>
           </div>
 
-          {/* Right Messages & Announcements (right 4 columns) */}
+          {/* Right Messages & Announcements */}
           <div className="col-span-4 flex flex-col gap-6">
-            {/* Messages box */}
+            {/* Messages box - private messaging mock data, not Community Chat */}
             <div className="rounded-lg border border-[#cfd4dd] bg-white p-5 shadow-sm flex flex-col">
               <div className="mb-4 flex items-center justify-between">
                 <h3 className="text-base font-bold text-[#0f172a]">Recent Messages</h3>
-                <span className="rounded bg-[#c2161c] px-2 py-0.5 text-[10px] font-bold text-white uppercase tracking-wider">New</span>
+                {totalUnread > 0 && (
+                  <span className="rounded bg-[#c2161c] px-2 py-0.5 text-[10px] font-bold text-white uppercase tracking-wider">
+                    {totalUnread} New
+                  </span>
+                )}
               </div>
+
               <div className="space-y-3">
-                {/* Msg 1 */}
-                <div className="flex gap-3 items-start">
-                  <div className="h-8 w-8 flex-none rounded-full bg-[#dce7f3] flex items-center justify-center font-bold text-[#003b78] text-sm">L</div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-bold text-[#0f172a]">Mrs. Linda Chen</p>
-                    <p className="text-[10px] text-[#64748b] truncate mt-0.5">Hi Ms. Jenkins, about Leo's math homework help...</p>
-                    <span className="text-[9px] text-slate-400 font-bold mt-1 block">20 mins ago</span>
-                  </div>
-                </div>
-                {/* Msg 2 */}
-                <div className="flex gap-3 items-start">
-                  <div className="h-8 w-8 flex-none rounded-full bg-[#fcd34d] flex items-center justify-center font-bold text-[#78350f] text-sm">M</div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-bold text-[#0f172a]">Mr. Marcus Kovic</p>
-                    <p className="text-[10px] text-[#64748b] truncate mt-0.5">Thank you for the update on the field trip details.</p>
-                    <span className="text-[9px] text-slate-400 font-bold mt-1 block">2 hours ago</span>
-                  </div>
-                </div>
+                {recentChats.length === 0 && (
+                  <p className="text-xs text-[#64748b]">No conversations yet.</p>
+                )}
+                {recentChats.map((c) => (
+                  <Link
+                    key={c.parentId}
+                    href={`/classes/${assignedClassId}/messages/${c.parentId}`}
+                    className="-m-1 flex items-start gap-3 rounded-md p-1 transition hover:bg-slate-50"
+                  >
+                    <Avatar name={c.parentName} size={32} />
+                    <div className="min-w-0 flex-1">
+                      <p className={`text-xs text-[#0f172a] ${c.unreadCount ? 'font-extrabold' : 'font-bold'}`}>
+                        {c.parentName}
+                      </p>
+                      <p className="mt-0.5 truncate text-[10px] text-[#64748b]">{c.lastMessage}</p>
+                      <span className="mt-1 block text-[9px] font-bold text-slate-400">
+                        {timeAgo(c.lastMessageAt)}
+                      </span>
+                    </div>
+                    {c.unreadCount > 0 && (
+                      <span className="grid h-4 min-w-4 place-items-center rounded-full bg-[#c2161c] px-1 text-[9px] font-bold text-white">
+                        {c.unreadCount}
+                      </span>
+                    )}
+                  </Link>
+                ))}
               </div>
-              <button className="mt-4 text-center text-xs font-bold text-[#007c6d] hover:text-[#005f54] uppercase tracking-wider">
-                Go to Inbox
+
+              <button
+                onClick={() => assignedClassId && router.push(inboxHref)}
+                disabled={!assignedClassId}
+                className="mt-4 text-center text-xs font-bold text-[#007c6d] hover:text-[#005f54] uppercase tracking-wider disabled:opacity-50"
+              >
+                View chats
               </button>
             </div>
 
@@ -276,7 +387,7 @@ export default function TeacherDashboard() {
                   <p className="text-[11px] font-semibold text-white/95 mt-1">New ID badge policy starts Monday. Please check your emails.</p>
                 </div>
                 <div className="bg-white/10 rounded-lg p-3 border border-white/5">
-                  <span className="text-[9px] font-bold tracking-wider text-emerald-300 uppercase block">Staff Meeting</span>
+                  <span className="text-[9px] font-bold text-emerald-300 tracking-wider uppercase block">Staff Meeting</span>
                   <p className="text-[11px] font-semibold text-white/95 mt-1">Monthly general meeting scheduled for Friday at 3:30 PM in the auditorium.</p>
                 </div>
               </div>
