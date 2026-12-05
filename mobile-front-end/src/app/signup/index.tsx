@@ -63,14 +63,21 @@ export default function ParentSignupPage() {
         { text: "OK", onPress: () => router.replace("/login") },
       ]);
     } catch (err: any) {
-      console.log("SIGNUP ERROR:", err.response?.status, JSON.stringify(err.response?.data), err.message);
       const status = err.response?.status;
-      if (status === 409) {
-        setError("An account with this email already exists.");
-      } else if (status === 400) {
-        setError(err.response?.data?.message || "Please check your details and try again.");
-      } else if (!err.response) {
-        setError("Cannot reach the server. Check your Wi-Fi and try again.");
+      const serverMessage = err.response?.data?.message;
+
+      if (!err.response) {
+        setError("Cannot reach the server. Check that the backend is running on port 3001.");
+      } else if (status === 409) {
+        router.replace({
+          pathname: "/login",
+          params: { email: email.trim().toLowerCase() },
+        });
+        return;
+      } else if (status >= 400 && status < 500) {
+        setError(serverMessage || "Please check your details and try again.");
+      } else if (status >= 500) {
+        setError("The server could not create your account. Check the backend logs and try again.");
       } else {
         setError("Something went wrong. Please try again.");
       }
@@ -177,10 +184,10 @@ export default function ParentSignupPage() {
             </View>
 
             {error ? <Text style={styles.errorText}>{error}</Text> : null}
-
             <PrimaryButton
               label={loading ? "Creating account..." : "Create Account"}
               onPress={handleSignup}
+              disabled={loading}
               style={styles.submitButton}
             />
 

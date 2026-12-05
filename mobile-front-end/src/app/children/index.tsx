@@ -6,6 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../constants/colors";
 import { getMyChildren, MyChild } from "../../features/children/services/childrenApi";
 import { setSelectedChild } from "../../features/children/hooks/selectedChild";
+import { BottomTabBar } from "../../components/layout/BottomTabBar";
 
 const initialsOf = (name: string) =>
   name
@@ -64,7 +65,7 @@ export default function MyChildrenPage() {
   return (
     <View style={styles.screen}>
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <Pressable onPress={() => router.back()} hitSlop={10}>
+        <Pressable onPress={() => router.replace("/")} hitSlop={10}>
           <Ionicons name="arrow-back" size={22} color="#ffffff" />
         </Pressable>
         <Text style={styles.headerTitle}>My Children</Text>
@@ -180,7 +181,7 @@ export default function MyChildrenPage() {
           </View>
         </View>
       </ScrollView>
-
+      <BottomTabBar active="more" />
     </View>
   );
 }

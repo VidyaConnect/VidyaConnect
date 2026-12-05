@@ -16,6 +16,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
 import { PrimaryButton } from "../../components/ui/PrimaryButton";
+import { BottomTabBar } from "../../components/layout/BottomTabBar";
 import { colors } from "../../constants/colors";
 import { submitLinkRequest } from "../../features/children/services/childrenApi";
 
@@ -134,7 +135,7 @@ export default function LinkChildPage() {
   return (
     <View style={styles.screen}>
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <Pressable onPress={() => router.back()} hitSlop={10}>
+        <Pressable onPress={() => router.replace("/children")} hitSlop={10}>
           <Ionicons name="arrow-back" size={22} color="#ffffff" />
         </Pressable>
         <Text style={styles.headerTitle}>Add Your Child</Text>
@@ -250,6 +251,7 @@ export default function LinkChildPage() {
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
+      <BottomTabBar active="more" />
     </View>
   );
 }

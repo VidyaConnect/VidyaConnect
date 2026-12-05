@@ -5,12 +5,23 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "vidyaconnect",
-    "platforms": ["ios", "android", "web"],
-    "plugins": ["expo-router"],
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
+    "plugins": [
+      "expo-router",
+      "expo-font"
+    ],
     "extra": {
-      "apiBaseUrl": "http://localhost:3001/api"
+      "apiBaseUrl": "http://localhost:3001/api",
+      "consentApiBaseUrl": "http://localhost:3005/api",
+      "notificationApiBaseUrl": "http://localhost:3007/api"
     },
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "ios": {
       "supportsTablet": true
     },
