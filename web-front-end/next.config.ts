@@ -20,6 +20,10 @@ const nextConfig: NextConfig = {
         source: "/api/files/:path*",
         destination: "http://file-service:3006/api/files/:path*",
       },
+      {
+        source: "/api/notifications/:path*",
+        destination: "http://notification-service:3007/api/notifications/:path*",
+      },
       // general fallback, must stay last
       {
         source: "/api/:path*",

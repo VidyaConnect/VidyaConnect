@@ -4,12 +4,14 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../constants/colors";
+import { useNotifications } from "../../features/notifications/hooks/useNotifications";
 import type { TabKey } from "./BottomTabBar";
 import { SideMenu } from "./SideMenu";
 
 type Props = {
   active: TabKey;
   parentName?: string;
+  // Optional. If it is not given, the real unread count is used.
   unreadCount?: number;
 };
 
@@ -64,11 +66,13 @@ function BrandLogo() {
   );
 }
 
-export function TopBar({ active, parentName, unreadCount = 0 }: Props) {
+export function TopBar({ active, parentName, unreadCount }: Props) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [menuOpen, setMenuOpen] = useState(false);
+  const { unreadCount: liveUnreadCount } = useNotifications();
 
+  const count = unreadCount ?? liveUnreadCount;
   const isHome = active === "home";
 
   return (
@@ -94,9 +98,9 @@ export function TopBar({ active, parentName, unreadCount = 0 }: Props) {
           hitSlop={8}
         >
           <Ionicons name="notifications-outline" size={26} color="#ffffff" />
-          {unreadCount > 0 ? (
+          {count > 0 ? (
             <View style={styles.badge}>
-              <Text style={styles.badgeText}>{unreadCount}</Text>
+              <Text style={styles.badgeText}>{count > 99 ? "99+" : count}</Text>
             </View>
           ) : null}
         </Pressable>
