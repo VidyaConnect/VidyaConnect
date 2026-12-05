@@ -29,7 +29,7 @@ export const ITEMS: Item[] = [
   { key: "messages", label: "Messages", icon: "chatbubble-outline" },
   { key: "calendar", label: "Calendar", icon: "calendar-outline", route: "/calendar" },
   { key: "communities", label: "Communities", icon: "people-outline" },
-  { key: "consent", label: "Consent Forms", icon: "create-outline" },
+  { key: "consent", label: "Consent Forms", icon: "create-outline", route: "/consent" },
   { key: "notifications", label: "Notifications", icon: "notifications-outline", route: "/notifications" },
 ];
 

@@ -6,6 +6,7 @@ import type {
   ApiSuccessResponse,
   RegisterParentRequest,
   User,
+  School,
 } from "../types/auth.types";
 
 export async function loginUser(
@@ -24,6 +25,13 @@ export async function registerParent(
   const response = await apiClient.post<ApiSuccessResponse<User>>(
     "/auth/register/parent",
     data
+  );
+  return response.data.data;
+}
+
+export async function getCurrentUser(): Promise<User & { school?: School | null }> {
+  const response = await apiClient.get<ApiSuccessResponse<User & { school?: School | null }>>(
+    "/users/me"
   );
   return response.data.data;
 }

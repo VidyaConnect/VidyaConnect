@@ -9,6 +9,7 @@ interface PrimaryButtonProps {
   pill?: boolean;
   style?: ViewStyle;
   color?: string;
+  disabled?: boolean;
 }
 
 export function PrimaryButton({
@@ -17,16 +18,19 @@ export function PrimaryButton({
   icon,
   pill = false,
   style,
-  color = colors.primary
+  color = colors.primary,
+  disabled = false
 }: PrimaryButtonProps) {
   return (
     <Pressable
       style={[
         styles.button,
         { backgroundColor: color, borderRadius: pill ? 999 : 14 },
+        disabled && styles.disabled,
         style
       ]}
       onPress={onPress}
+      disabled={disabled}
     >
       {icon}
       <Text style={styles.text}>{label}</Text>
@@ -42,6 +46,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     flexDirection: "row",
     gap: 10
+  },
+  disabled: {
+    opacity: 0.6
   },
   text: {
     color: colors.surface,

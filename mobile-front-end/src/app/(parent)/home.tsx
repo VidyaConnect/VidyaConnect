@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   Animated,
   LayoutAnimation,
@@ -10,20 +10,19 @@ import {
   UIManager,
   View,
 } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../constants/colors";
 import { BottomTabBar } from "../../components/layout/BottomTabBar";
 import { TopBar } from "../../components/layout/TopBar";
 import { useSelectedChild } from "../../features/children/hooks/selectedChild";
+import { getParentConsentForms } from "../../features/consent/services/consentApi";
+import { getNotifications } from "../../features/notifications/services/notificationApi";
+import { useAuth } from "../../context/AuthContext";
 
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
-
-// TODO: replace with real data from your auth context / API
-const PARENT_NAME = "Mrs. Perera";
-const UNREAD_NOTIFICATIONS = 2;
 
 type DayStatus = "P" | "A";
 
@@ -96,10 +95,40 @@ function DayDot({
 
 export default function ParentHomePage() {
   const router = useRouter();
+  const { user } = useAuth();
+  const parentName = user?.fullName?.trim() || "Parent";
   const params = useLocalSearchParams<{ studentId?: string; studentName?: string }>();
   const selectedChild = useSelectedChild();
   const studentId = params.studentId ?? selectedChild?.id;
   const studentName = params.studentName ?? selectedChild?.name;
+  const [pendingConsentCount, setPendingConsentCount] = useState<number | null>(null);
+  const [consentLoadFailed, setConsentLoadFailed] = useState(false);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
+
+  const loadConsentAndNotifications = useCallback(() => {
+    let active = true;
+    void getParentConsentForms()
+      .then((forms) => {
+        if (!active) return;
+        const now = Date.now();
+        setPendingConsentCount(forms.filter((form) => !form.responseStatus && new Date(form.deadline).getTime() > now).length);
+      })
+      .catch(() => {
+        if (active) setConsentLoadFailed(true);
+      });
+    void getNotifications()
+      .then((result) => {
+        if (active) setUnreadNotificationCount(result.unreadCount);
+      })
+      .catch(() => {
+        if (active) setUnreadNotificationCount(0);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useFocusEffect(loadConsentAndNotifications);
 
   // Attendance card
   const [expanded, setExpanded] = useState(false);
@@ -139,7 +168,7 @@ export default function ParentHomePage() {
 
   return (
     <View style={styles.screen}>
-      <TopBar active="home" parentName={PARENT_NAME} unreadCount={UNREAD_NOTIFICATIONS} />
+      <TopBar active="home" parentName={parentName} unreadCount={unreadNotificationCount} />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* Interactive greeting + attendance card */}
@@ -154,7 +183,7 @@ export default function ParentHomePage() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.greeting}>{greetingByTime()}</Text>
                 <Text style={styles.parentName} numberOfLines={1}>
-                  {PARENT_NAME}
+                  {parentName}
                 </Text>
               </View>
               <Ionicons
@@ -363,10 +392,12 @@ export default function ParentHomePage() {
             <Text style={styles.cardTitle}>Consent Forms</Text>
             <View style={styles.pendingRow}>
               <Ionicons name="warning-outline" size={13} color={AMBER_DARK} />
-              <Text style={[styles.pendingText, { color: AMBER_DARK }]}>Pending signature</Text>
+              <Text style={[styles.pendingText, { color: AMBER_DARK }]}>
+                {consentLoadFailed ? "Unable to load status" : pendingConsentCount === null ? "Checking status..." : pendingConsentCount === 1 ? "1 pending signature" : `${pendingConsentCount} pending signatures`}
+              </Text>
             </View>
           </View>
-          <Pressable style={styles.consentLink} hitSlop={8}>
+          <Pressable style={styles.consentLink} hitSlop={8} onPress={() => router.push("/consent")}>
             <Text style={styles.consentLinkText}>Review</Text>
             <Ionicons name="chevron-forward" size={16} color="#F59E0B" />
           </Pressable>

@@ -11,23 +11,25 @@ import {
   ScrollView,
   Image,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { PrimaryButton } from "../../components/ui/PrimaryButton";
 import { ScreenContainer } from "../../components/layout/ScreenContainer";
 import { useAuth } from "../../context/AuthContext";
 import { colors } from "../../constants/colors";
-import { getMyChildren } from "../../features/children/services/childrenApi";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { email: emailParam } = useLocalSearchParams<{ email?: string }>();
   const { login, isLoading, error } = useAuth();
 
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(emailParam ?? "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
   const handleLogin = async () => {
+    if (isLoading) return;
+
     try {
       await login(email, password);
       router.replace("/children");
@@ -109,6 +111,7 @@ export default function LoginPage() {
             <PrimaryButton
               label={isLoading ? "" : "Login to Account"}
               onPress={handleLogin}
+              disabled={isLoading}
               style={styles.loginButton}
               icon={isLoading ? <ActivityIndicator color={colors.surface} /> : undefined}
             />
