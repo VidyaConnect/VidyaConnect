@@ -50,22 +50,28 @@ export const listPending = async (keycloakId, status = "PENDING") => {
       parent: { select: { user: { select: { fullName: true, phone: true } } } },
       student: {
         select: {
-          parentId: true,
           admissionNumber: true,
           user: { select: { fullName: true } },
           class: { select: { className: true, gradeLevel: true } },
+          parents: { select: { parentId: true } },
         },
       },
     },
   });
 
   // Tell the board if a different parent is already linked to this student
-  return rows.map(({ parentId, ...r }) => ({
-    ...r,
-    studentAlreadyLinked: Boolean(
-      r.student?.parentId && r.student.parentId !== parentId
-    ),
-  }));
+  return rows.map(({ parentId, student, ...r }) => {
+    let safeStudent = null;
+    let studentAlreadyLinked = false;
+
+    if (student) {
+      const { parents, ...rest } = student;
+      safeStudent = rest;
+      studentAlreadyLinked = parents.some((p) => p.parentId !== parentId);
+    }
+
+    return { ...r, student: safeStudent, studentAlreadyLinked };
+  });
 };
 
 export const getDocument = async (keycloakId, requestId) => {
@@ -91,22 +97,41 @@ export const reviewRequest = async (keycloakId, requestId, decision, rejectReaso
       if (!request.studentId) {
         throw httpError(422, "No matching student. Reject it, or ask the school admin to handle it.");
       }
-      // Links only if the student has no parent yet (or already this parent)
-      const linked = await tx.student.updateMany({
-        where: {
-          id: request.studentId,
-          OR: [{ parentId: null }, { parentId: request.parentId }],
-        },
-        data: { parentId: request.parentId },
+
+      // A student can have more than one parent (father, mother, guardian).
+      // The first parent linked becomes the primary one.
+      const existingParents = await tx.studentParent.count({
+        where: { studentId: request.studentId },
       });
-      if (linked.count === 0) {
-        throw httpError(409, "This student is already linked to another parent.");
-      }
+
+      await tx.studentParent.upsert({
+        where: {
+          studentId_parentId: {
+            studentId: request.studentId,
+            parentId: request.parentId,
+          },
+        },
+        update: {},
+        create: {
+          studentId: request.studentId,
+          parentId: request.parentId,
+          relationship: request.relationship,
+          isPrimary: existingParents === 0,
+        },
+      });
+
+      // The Parent model has no schoolId, so the school is kept on the user.
       if (request.schoolId) {
-        await tx.parent.updateMany({
-          where: { id: request.parentId, schoolId: null },
-          data: { schoolId: request.schoolId },
+        const parent = await tx.parent.findUnique({
+          where: { id: request.parentId },
+          select: { userId: true },
         });
+        if (parent) {
+          await tx.user.updateMany({
+            where: { id: parent.userId, schoolId: null },
+            data: { schoolId: request.schoolId },
+          });
+        }
       }
     } else if (!rejectReason?.trim()) {
       throw httpError(400, "A reason is required when rejecting.");
@@ -138,11 +163,10 @@ export const revertRequest = async (keycloakId, requestId) => {
     });
     if (!request) throw httpError(404, "Request not found or already in review.");
 
-    // If it was approved, remove the parent link from the student
+    // If it was approved, remove this parent's link from the student
     if (request.status === "APPROVED" && request.studentId) {
-      await tx.student.updateMany({
-        where: { id: request.studentId, parentId: request.parentId },
-        data: { parentId: null },
+      await tx.studentParent.deleteMany({
+        where: { studentId: request.studentId, parentId: request.parentId },
       });
     }
 

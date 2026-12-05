@@ -1,0 +1,58 @@
+generator client {
+  provider      = "prisma-client-js"
+  output        = "../src/generated/prisma"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["notification"]
+}
+
+enum NotificationType {
+  ASSIGNMENT
+  ATTENDANCE
+  SCHOOL_REQUEST
+  LINK_REQUEST
+  CONSENT_FORM
+  ANNOUNCEMENT
+
+  @@schema("notification")
+}
+
+model Notification {
+  id String @id @default(uuid())
+
+  /// School User Service User.id (no cross-service relation)
+  recipientUserId String
+  /// Null for platform-level notifications (e.g. school requests for ADMIN users)
+  schoolId        String?
+
+  type      NotificationType
+  /// Specific event, e.g. ASSIGNMENT_PUBLISHED (confirmed per workflow)
+  eventType String
+
+  title   String
+  message String @db.Text
+
+  /// Lets web and mobile build their own navigation: "assignment" | "attendance" | "school"
+  entityType String?
+  entityId   String?
+  metadata   Json?
+
+  sourceService String
+  /// Makes retried events idempotent (unique when set)
+  dedupeKey     String? @unique
+
+  isRead Boolean   @default(false)
+  readAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([recipientUserId, isRead, createdAt(sort: Desc)])
+  @@index([recipientUserId, createdAt(sort: Desc)])
+  @@index([schoolId])
+  @@map("notifications")
+  @@schema("notification")
+}

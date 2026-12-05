@@ -34,10 +34,13 @@ export async function getTeacherClass(keycloakId) {
 
 // A parent's school and classes come from their linked children
 // (a student is "linked" once the class teacher approved the request,
-// which sets Student.parentId).
+// which adds a row to StudentParent).
 export async function getParentChildrenClasses(keycloakId) {
   const students = await prisma.student.findMany({
-    where: { isActive: true, parent: { user: { keycloakId } } },
+    where: {
+      isActive: true,
+      parents: { some: { parent: { user: { keycloakId } } } },
+    },
     orderBy: { createdAt: "asc" },
     select: { id: true, schoolId: true, classId: true },
   });

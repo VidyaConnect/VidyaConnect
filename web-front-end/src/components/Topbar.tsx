@@ -2,7 +2,8 @@
 
 import { useRouter } from 'next/navigation'
 import SearchBar from './SearchBar'
-import { NotificationIcon } from './Icons'
+import NotificationBell from '@/features/notifications/components/NotificationBell'
+import { NotificationProvider } from '@/context/NotificationContext'
 import { useAuth } from '@/features/auth/hooks/userAuth'
 
 
@@ -62,12 +63,9 @@ export default function Topbar({
       </div>
 
       <div className="flex shrink-0 items-center gap-4 whitespace-nowrap">
-        <button
-          className="flex h-9 w-9 items-center justify-center rounded-full text-[#2d2f31] transition-colors hover:bg-[#f1f4f8]"
-          aria-label="Notifications"
-        >
-          <NotificationIcon size={20} />
-        </button>
+        <NotificationProvider>
+          <NotificationBell />
+        </NotificationProvider>
 
         <div className="h-8 w-px bg-[#cfd4dd]" />
 
