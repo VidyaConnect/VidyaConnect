@@ -108,6 +108,7 @@ model User {
   fullName String
   email    String  @unique
   phone    String?
+  department String?
 
   role Role
 
@@ -175,6 +176,10 @@ model Teacher {
   schoolId String
   school   School @relation(fields: [schoolId], references: [id])
 
+  qualification   String?
+  subjects        String?
+  experienceYears Int?
+  classroom       String?
   teacherCode String?
 
   classTeacherOf Class? @relation("ClassTeacher")
