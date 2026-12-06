@@ -149,6 +149,8 @@ services:
       AWS_ACCESS_KEY_ID: "test"
       AWS_SECRET_ACCESS_KEY: "test"
       S3_BUCKET_NAME: "vidyaconnect-files-local"
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-local-dev-service-key}
+      NOTIFICATION_SERVICE_URL: "http://notification-service:3007"
     depends_on:
       postgres:
         condition: service_healthy
@@ -224,7 +226,7 @@ services:
       postgres:
         condition: service_healthy
       keycloak:
-           condition: service_started
+        condition: service_started
 
     networks:
       - vidyaconnect-network
@@ -311,7 +313,14 @@ services:
     container_name: vidyaconnect-notification-service
     restart: unless-stopped
 
-    command: sh -c "echo 'Notification Service placeholder' && sleep infinity"
+    working_dir: /app
+
+    volumes:
+      - ../../backend/services/notification-service:/app
+      - ../../backend/services/shared:/shared
+      - notification_node_modules:/app/node_modules
+
+    command: sh -c "npm install && npx prisma generate && npx prisma migrate deploy && npm run dev"
 
     ports:
       - "3007:3007"
@@ -320,10 +329,14 @@ services:
       NODE_ENV: development
       PORT: 3007
       DATABASE_URL: "postgresql://vidyaconnect_user:localpassword@postgres:5432/vidyaconnect?schema=notification"
+      AUTH_DISABLED: "false"
+      KEYCLOAK_JWKS_URI: "http://keycloak:8080/realms/vidyaconnect/protocol/openid-connect/certs"
 
     depends_on:
       postgres:
         condition: service_healthy
+      keycloak:
+        condition: service_started
 
     networks:
       - vidyaconnect-network
@@ -349,6 +362,31 @@ services:
       postgres:
         condition: service_healthy
 
+    networks:
+      - vidyaconnect-network
+
+
+  # ── Calendar Service ─────────────────────
+  calendar-service:
+    build:
+      context: ../../backend/services
+      dockerfile: calendar-service/Dockerfile
+    container_name: vidyaconnect-calendar-service
+    restart: unless-stopped
+    ports:
+      - "3010:3010"
+    environment:
+      NODE_ENV: development
+      PORT: 3010
+      DATABASE_URL: "postgresql://vidyaconnect_user:localpassword@postgres:5432/vidyaconnect?schema=calendar"
+      AUTH_DISABLED: "false"
+      KEYCLOAK_JWKS_URI: "http://keycloak:8080/realms/vidyaconnect/protocol/openid-connect/certs"
+      SCHOOL_USER_SERVICE_URL: "http://school-user-service:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
     networks:
       - vidyaconnect-network
 
@@ -396,6 +434,7 @@ volumes:
   web_admin_next:
   announcement_node_modules:
   attendance_node_modules:
+  notification_node_modules:
 
 
 # ─────────────────────────────────────────
