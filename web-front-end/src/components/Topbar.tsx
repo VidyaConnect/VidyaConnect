@@ -2,9 +2,11 @@
 
 import { useRouter } from 'next/navigation'
 import SearchBar from './SearchBar'
-import { NotificationIcon } from './Icons'
+import NotificationBell from '@/features/notifications/components/NotificationBell'
+import { NotificationProvider } from '@/context/NotificationContext'
 import { useAuth } from '@/features/auth/hooks/userAuth'
 import Link from 'next/link'
+
 
 interface TopbarProps {
   title?: string
@@ -53,7 +55,7 @@ export default function Topbar({
   }
 
   return (
-    <div className="relative flex h-[72px] items-center gap-6 border-b border-[#d1d2e0] bg-white px-8">
+        <div suppressHydrationWarning className="relative flex h-[72px] items-center gap-6 border-b border-[#d1d2e0] bg-white px-8">
       <span className="shrink-0 text-2xl font-extrabold tracking-tight text-[#003b78]">
         VidyaConnect
       </span>
@@ -68,12 +70,9 @@ export default function Topbar({
       </div>
 
       <div className="flex shrink-0 items-center gap-4 whitespace-nowrap">
-        <button
-          className="flex h-9 w-9 items-center justify-center rounded-full text-[#2d2f31] transition-colors hover:bg-[#f1f4f8]"
-          aria-label="Notifications"
-        >
-          <NotificationIcon size={20} />
-        </button>
+        <NotificationProvider>
+          <NotificationBell />
+        </NotificationProvider>
 
         <div className="h-8 w-px bg-[#cfd4dd]" />
 
