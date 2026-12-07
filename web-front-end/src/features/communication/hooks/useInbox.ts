@@ -42,16 +42,18 @@ export function useInbox(classId: string) {
         if (active) setLoading(false);
       }
     };
-
     void refresh();
-    // Refresh when the tab regains focus, so new messages show up.
-    const onFocus = () => void load();
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refresh();
+    }, 5000);
+    const onFocus = () => void refresh();
     window.addEventListener("focus", onFocus);
     return () => {
       active = false;
+      window.clearInterval(interval);
       window.removeEventListener("focus", onFocus);
     };
-  }, [classId, load]);
+  }, [classId]);
 
   const visibleChats = loadedClassId === classId ? chats : [];
   const visibleLoading = Boolean(classId) && (loading || loadedClassId !== classId);

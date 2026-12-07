@@ -136,6 +136,12 @@ export async function getOrCreateThread(user, studentId) {
 export async function listMessages(user, threadId) {
   const { convo, me, otherUserId } = await getAccessibleConversation(user, threadId);
 
+  await prisma.conversationRead.upsert({
+    where: { conversationId_userId: { conversationId: convo.id, userId: me.id } },
+    create: { conversationId: convo.id, userId: me.id },
+    update: { lastReadAt: new Date() }
+  });
+
   const [messages, otherRead] = await Promise.all([
     prisma.message.findMany({
       where: { conversationId: convo.id },
@@ -148,6 +154,21 @@ export async function listMessages(user, threadId) {
   ]);
 
   return messages.map((m) => toMessage(m, me.id, otherRead?.lastReadAt ?? null));
+}
+
+export async function getUnreadCount(user, threadId) {
+  const { convo, me, otherUserId } = await getAccessibleConversation(user, threadId);
+  const read = await prisma.conversationRead.findUnique({
+    where: { conversationId_userId: { conversationId: convo.id, userId: me.id } }
+  });
+  const unreadCount = await prisma.message.count({
+    where: {
+      conversationId: convo.id,
+      senderUserId: otherUserId,
+      ...(read ? { createdAt: { gt: read.lastReadAt } } : {})
+    }
+  });
+  return { threadId: convo.id, unreadCount };
 }
 
 export async function sendMessage(user, threadId, payload) {

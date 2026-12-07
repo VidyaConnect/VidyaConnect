@@ -14,6 +14,7 @@ interface Props {
   onSend: (text: string, files: File[]) => void;
   onRetry: (id: string) => void;
   showSender?: boolean;
+  allowAttachments?: boolean;
   composerHint?: string;
   emptyText: string;
   placeholder?: string;
@@ -28,6 +29,7 @@ export function ChatView({
   onSend,
   onRetry,
   showSender = false,
+  allowAttachments = true,
   composerHint,
   emptyText,
   placeholder
@@ -122,6 +124,7 @@ export function ChatView({
       <Composer
         onSend={onSend}
         disabled={loading || !!error}
+        allowAttachments={allowAttachments}
         hint={composerHint}
         placeholder={placeholder}
       />

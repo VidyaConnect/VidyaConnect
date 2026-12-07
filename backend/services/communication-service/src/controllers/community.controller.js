@@ -36,6 +36,16 @@ export const markCommunityMessageRead = async (req, res) =>
       req.params.messageId
     )
   );
+export const markCommunityRead = async (req, res) =>
+  successResponse(
+    res,
+    await community.markCommunityRead(req.user, req.params.classId)
+  );
+export const getCommunityUnreadCount = async (req, res) =>
+  successResponse(
+    res,
+    await community.getCommunityUnreadCount(req.user, req.params.classId)
+  );
 export const getCommunityMessageReaders = async (req, res) =>
   successResponse(
     res,

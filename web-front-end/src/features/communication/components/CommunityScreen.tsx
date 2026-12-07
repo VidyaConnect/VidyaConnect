@@ -102,6 +102,7 @@ export function CommunityScreen() {
         onSend={convo.send}
         onRetry={convo.retry}
         showSender
+        allowAttachments={false}
         composerHint={
           community
             ? `Visible to all ${members.length} parents in ${community.name}. Parents reply here or privately.`

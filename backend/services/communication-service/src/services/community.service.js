@@ -174,6 +174,60 @@ export async function markCommunityMessageRead(user, classId, messageId) {
   });
   return { markedRead: true };
 }
+
+/** Mark all messages from other community members as read for a parent. */
+export async function markCommunityRead(user, classId) {
+  if (normalizeRole(user.role) !== "PARENT") {
+    throw httpError(403, "Only parents can mark community messages as read");
+  }
+  const classInfo = await getAuthorizedClass(user, classId);
+  const parent = await getUserByKeycloakId(user.userId);
+  if (!parent) {
+    throw httpError(403, "Your user account could not be found");
+  }
+
+  const unreadMessages = await prisma.classCommunityMessage.findMany({
+    where: {
+      classId: classInfo.classId,
+      schoolId: classInfo.schoolId,
+      senderUserId: { not: parent.id },
+      reads: { none: { parentUserId: parent.id } }
+    },
+    select: { id: true }
+  });
+  if (unreadMessages.length > 0) {
+    await prisma.classCommunityRead.createMany({
+      data: unreadMessages.map(({ id }) => ({
+        messageId: id,
+        parentUserId: parent.id
+      })),
+      skipDuplicates: true
+    });
+  }
+  return { classId: classInfo.classId, markedRead: unreadMessages.length };
+}
+
+/** Return the number of unread community messages for a parent. */
+export async function getCommunityUnreadCount(user, classId) {
+  if (normalizeRole(user.role) !== "PARENT") {
+    throw httpError(403, "Only parents can view community unread counts");
+  }
+  const classInfo = await getAuthorizedClass(user, classId);
+  const parent = await getUserByKeycloakId(user.userId);
+  if (!parent) {
+    throw httpError(403, "Your user account could not be found");
+  }
+  const unreadCount = await prisma.classCommunityMessage.count({
+    where: {
+      classId: classInfo.classId,
+      schoolId: classInfo.schoolId,
+      senderUserId: { not: parent.id },
+      reads: { none: { parentUserId: parent.id } }
+    }
+  });
+  return { classId: classInfo.classId, unreadCount };
+}
+
 /** Get the parent names and linked student names for a message. Teacher only. */
 export async function getCommunityMessageReaders(user, classId, messageId) {
   if (normalizeRole(user.role) !== "TEACHER") {

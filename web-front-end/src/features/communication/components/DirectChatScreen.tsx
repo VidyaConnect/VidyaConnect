@@ -12,7 +12,7 @@ import { ChatView } from "./ChatView";
 export function DirectChatScreen() {
   const params = useParams();
   const classId = String(params?.classId ?? "");
-  const studentId = String(params?.parentId ?? "");
+  const studentId = String(params?.studentId ?? "");
   const router = useRouter();
 
   const [thread, setThread] = useState<PrivateThread | null>(null);

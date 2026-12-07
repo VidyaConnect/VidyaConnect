@@ -7,11 +7,18 @@ const MAX_BYTES = 10 * 1024 * 1024;
 interface Props {
   onSend: (text: string, files: File[]) => void;
   disabled?: boolean;
+  allowAttachments?: boolean;
   hint?: string;
   placeholder?: string;
 }
 
-export function Composer({ onSend, disabled, hint, placeholder = "Type a message..." }: Props) {
+export function Composer({
+  onSend,
+  disabled,
+  allowAttachments = true,
+  hint,
+  placeholder = "Type a message...",
+}: Props) {
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -92,23 +99,27 @@ export function Composer({ onSend, disabled, hint, placeholder = "Type a message
         )}
 
         <div className="flex items-end gap-2.5">
-          <input
-            ref={fileRef}
-            type="file"
-            multiple
-            hidden
-            accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
-            onChange={onPick}
-          />
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            aria-label="Attach a file"
-            title="Attach a file"
-            className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-vc-border bg-vc-muted-soft text-vc-text-2 transition hover:border-vc-primary hover:bg-vc-primary-light hover:text-vc-primary focus-visible:outline-2 focus-visible:outline-vc-primary"
-          >
-            <Paperclip size={20} />
-          </button>
+          {allowAttachments && (
+            <>
+              <input
+                ref={fileRef}
+                type="file"
+                multiple
+                hidden
+                accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
+                onChange={onPick}
+              />
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                aria-label="Attach a file"
+                title="Attach a file"
+                className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-vc-border bg-vc-muted-soft text-vc-text-2 transition hover:border-vc-primary hover:bg-vc-primary-light hover:text-vc-primary focus-visible:outline-2 focus-visible:outline-vc-primary"
+              >
+                <Paperclip size={20} />
+              </button>
+            </>
+          )}
 
           <textarea
             ref={areaRef}

@@ -80,7 +80,7 @@ export function ChatThreadScreen({ studentId }: { studentId: string }) {
       <ChatComposer
         onSend={sendMessage}
         disabled={loading || !!error}
-        allowAttachments={false}
+        allowAttachments
       />
     </KeyboardAvoidingView>
   );

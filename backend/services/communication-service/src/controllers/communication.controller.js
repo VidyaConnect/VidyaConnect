@@ -7,6 +7,9 @@ export const getThread = async (req, res) =>
 export const listMessages = async (req, res) =>
   successResponse(res, await service.listMessages(req.user, req.params.id));
 
+export const getUnreadCount = async (req, res) =>
+  successResponse(res, await service.getUnreadCount(req.user, req.params.id));
+
 export const sendMessage = async (req, res) => {
   const message = await service.sendMessage(req.user, req.params.id, req.body);
   res.status(201).json({ success: true, message: "Message sent", data: message });

@@ -89,7 +89,6 @@ export default function TeacherDashboard() {
     loadAssignedClass()
   }, [])
 
-  // Private messaging is still mock-based and separate from Community Chat.
   const { chats, totalUnread } = useInbox(assignedClassId ?? '')
   const recentChats = chats.slice(0, 2)
 
@@ -339,8 +338,8 @@ export default function TeacherDashboard() {
                 )}
                 {recentChats.map((c) => (
                   <Link
-                    key={c.parentId}
-                    href={`/classes/${assignedClassId}/messages/${c.parentId}`}
+                    key={c.threadId}
+                    href={`/classes/${assignedClassId}/messages/${c.studentId}`}
                     className="-m-1 flex items-start gap-3 rounded-md p-1 transition hover:bg-slate-50"
                   >
                     <Avatar name={c.parentName} size={32} />

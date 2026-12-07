@@ -56,6 +56,7 @@ export function MessageBubble({ message, showSender, onRetry }: Props) {
         <span>{formatTime(message.sentAt)}</span>
         {mine && message.status === "sending" && <span>Sending...</span>}
         {mine && message.status === "sent" && <Check size={14} strokeWidth={2.5} />}
+        {mine && message.status === "read" && <span className="font-semibold text-vc-primary">Seen</span>}
         {mine && message.status === "sent" && message.recipientCount !== undefined && (
           <span
             className="font-semibold text-vc-primary"

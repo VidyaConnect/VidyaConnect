@@ -1,10 +1,12 @@
 export type SenderRole = "teacher" | "parent";
-export type MessageStatus = "sending" | "sent" | "failed";
+export type MessageStatus = "sending" | "sent" | "read" | "failed";
 
 export interface Attachment {
   id: string;
   name: string;
   sizeLabel: string;
+  fileId?: string;
+  mimeType?: string;
 }
 
 export interface ChatMessage {

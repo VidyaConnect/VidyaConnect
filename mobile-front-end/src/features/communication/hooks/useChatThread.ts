@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   communicationApi,
   getCommunicationErrorMessage,
@@ -6,11 +6,20 @@ import {
 import { Attachment, ChatMessage, ChatThreadInfo, PickedFile } from "../types/communication";
 import { formatFileSize } from "../utils/buildChatItems";
 
+function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]) {
+  const incomingIds = new Set(incoming.map((message) => message.id));
+  const pendingMessages = current.filter(
+    (message) => message.id.startsWith("local-") && !incomingIds.has(message.id)
+  );
+  return [...incoming, ...pendingMessages];
+}
+
 export function useChatThread(studentId: string) {
   const [thread, setThread] = useState<ChatThreadInfo | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const loadedThreadId = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -19,7 +28,10 @@ export function useChatThread(studentId: string) {
       const info = await communicationApi.getThread(studentId);
       const list = await communicationApi.getMessages(info.id);
       setThread(info);
-      setMessages(list);
+      setMessages((current) =>
+        loadedThreadId.current === info.id ? mergeMessages(current, list) : list
+      );
+      loadedThreadId.current = info.id;
     } catch (loadError) {
       setError(getCommunicationErrorMessage(loadError, "Could not load this conversation."));
     } finally {
@@ -31,20 +43,58 @@ export function useChatThread(studentId: string) {
     load();
   }, [load]);
 
+  useEffect(() => {
+    if (!thread?.id) return;
+    let active = true;
+    const refresh = async () => {
+      try {
+        const nextMessages = await communicationApi.getMessages(thread.id);
+        if (active) {
+          setMessages((current) =>
+            loadedThreadId.current === thread.id
+              ? mergeMessages(current, nextMessages)
+              : nextMessages
+          );
+          loadedThreadId.current = thread.id;
+          setError(null);
+        }
+      } catch (refreshError) {
+        if (active) {
+          setError(getCommunicationErrorMessage(refreshError, "Could not refresh this conversation."));
+        }
+      }
+    };
+    const interval = setInterval(() => void refresh(), 5000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [thread?.id]);
+
   const deliver = useCallback(
     async (local: ChatMessage) => {
       try {
-        // TODO (real API): upload each file to the file service first, then send the file ids.
         if (!thread) return;
         const saved = await communicationApi.sendMessage(
           thread.id,
           local.body,
           local.attachments ?? []
         );
-        setMessages((prev) => prev.map((m) => (m.id === local.id ? saved : m)));
-      } catch {
+        setMessages((prev) => [
+          ...prev.filter((message) => message.id !== local.id && message.id !== saved.id),
+          saved,
+        ]);
+      } catch (deliveryError) {
+        const detail = getCommunicationErrorMessage(
+          deliveryError,
+          "Could not send this message."
+        );
         setMessages((prev) =>
-          prev.map((m) => (m.id === local.id ? { ...m, status: "failed" } : m))
+          prev.map((m) =>
+            m.id === local.id
+              ? { ...m, status: "failed", deliveryNote: detail }
+              : m
+          )
         );
       }
     },
