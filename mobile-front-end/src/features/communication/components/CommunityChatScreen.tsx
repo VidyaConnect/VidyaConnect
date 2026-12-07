@@ -49,6 +49,7 @@ export function CommunityChatScreen({ classId }: { classId: string }) {
         communicationApi.getCommunity(classId),
         communicationApi.getCommunityMessages(classId),
       ]);
+      await communicationApi.markCommunityRead(classId);
       setCommunity(info);
       setMessages(list);
     } catch (loadError) {
@@ -61,6 +62,29 @@ export function CommunityChatScreen({ classId }: { classId: string }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      try {
+        const list = await communicationApi.getCommunityMessages(classId);
+        await communicationApi.markCommunityRead(classId);
+        if (active) {
+          setMessages(list);
+          setError("");
+        }
+      } catch (refreshError) {
+        if (active) {
+          setError(getCommunicationErrorMessage(refreshError, "Could not refresh this class community."));
+        }
+      }
+    };
+    const interval = setInterval(() => void refresh(), 5000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [classId]);
 
   const sendMessage = useCallback(async (body: string) => {
     const text = body.trim();

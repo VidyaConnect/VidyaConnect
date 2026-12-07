@@ -65,9 +65,14 @@ export function MessageBubble({ message, onRetry, showSenderName = false }: Prop
       </View>
 
       {failed && (
-        <Pressable onPress={() => onRetry(message.id)} accessibilityRole="button" hitSlop={8}>
-          <Text style={styles.retry}>Failed to send. Tap to retry</Text>
-        </Pressable>
+        <View>
+          <Pressable onPress={() => onRetry(message.id)} accessibilityRole="button" hitSlop={8}>
+            <Text style={styles.retry}>Failed to send. Tap to retry</Text>
+          </Pressable>
+          {message.deliveryNote ? (
+            <Text style={styles.failureDetails}>{message.deliveryNote}</Text>
+          ) : null}
+        </View>
       )}
 
       {!!message.deliveryNote && !failed && (
@@ -117,6 +122,7 @@ const styles = StyleSheet.create({
   statusRead: { color: colors.primary },
   statusFailed: { color: colors.danger },
   retry: { marginTop: 4, fontSize: 12, fontWeight: "700", color: colors.danger },
+  failureDetails: { marginTop: 2, maxWidth: 280, fontSize: 11, color: colors.danger },
   notice: {
     flexDirection: "row",
     alignItems: "center",

@@ -7,12 +7,15 @@ router.use(auth, rbac(["PARENT", "TEACHER"]));
 // Existing private parent-teacher chat routes.
 router.get("/threads", controller.getThread);
 router.get("/threads/:id/messages", controller.listMessages);
+router.get("/threads/:id/unread-count", controller.getUnreadCount);
 router.post("/threads/:id/messages", controller.sendMessage);
 router.post("/threads/:id/read", controller.markRead);
 router.get("/classes/:classId/inbox", controller.listClassInbox);
 // Class Community routes.
 router.get("/classes/:classId", community.getCommunityClass);
 router.get("/classes/:classId/members", community.getCommunityMembers);
+router.get("/classes/:classId/unread-count", community.getCommunityUnreadCount);
+router.post("/classes/:classId/read", community.markCommunityRead);
 router.get("/classes/:classId/messages", community.getCommunityMessages);
 router.post("/classes/:classId/messages", community.sendCommunityMessage);
 router.post(

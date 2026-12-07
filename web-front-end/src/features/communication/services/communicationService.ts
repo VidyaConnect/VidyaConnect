@@ -1,6 +1,5 @@
 
 import type {
-  Attachment,
   ChatMessage,
   ClassCommunity,
   ClassMember,
@@ -42,11 +41,15 @@ interface ApiMessage {
   body?: string;
   createdAt?: string;
   sentAt?: string;
+  status?: "sent" | "read";
   attachments?: {
     id: string;
     name?: string;
     fileName?: string;
     sizeLabel?: string;
+    mimeType?: string;
+    fileId?: string;
+    sizeBytes?: number;
   }[];
   recipientCount?: number;
   readCount?: number;
@@ -86,11 +89,15 @@ function mapMessage(message: ApiMessage): ChatMessage {
     senderName: message.senderName || "Unknown",
     body: message.body || "",
     sentAt,
-    status: "sent",
+    status: message.status || "sent",
     attachments: (message.attachments || []).map((attachment) => ({
       id: attachment.id,
       name: attachment.name || attachment.fileName || "Attachment",
-      sizeLabel: attachment.sizeLabel || "",
+      sizeLabel:
+        attachment.sizeLabel ||
+        (attachment.sizeBytes ? `${Math.round(attachment.sizeBytes / 1024)} KB` : ""),
+      fileId: attachment.fileId,
+      mimeType: attachment.mimeType,
     })),
     recipientCount: message.recipientCount,
     readCount: message.readCount,
@@ -145,12 +152,12 @@ export const communicationService = {
   async sendMessage(
     ref: ConversationRef,
     body: string,
-    attachments: Attachment[]
+    files: File[]
   ): Promise<ChatMessage> {
     if (ref.kind === "community") {
-      if (attachments.length > 0) {
+      if (files.length > 0) {
         throw new Error(
-          "File attachments are not connected yet. Please send text only."
+          "File attachments are only available in private chats."
         );
       }
 
@@ -166,17 +173,21 @@ export const communicationService = {
     }
 
     if (!ref.threadId) throw new Error("A private thread ID is required.");
-    if (attachments.length > 0) {
-      throw new Error(
-        "File attachments are not connected yet. Please send text only."
-      );
-    }
+    const attachments = await Promise.all(files.map((file) => uploadAttachment(file)));
 
     const data = await apiRequest<ApiMessage>(
       `/threads/${encodeURIComponent(ref.threadId)}/messages`,
       {
         method: "POST",
-        body: JSON.stringify({ body }),
+        body: JSON.stringify({
+          body,
+          attachments: attachments.map((attachment) => ({
+            fileId: attachment.fileId,
+            fileName: attachment.name,
+            mimeType: attachment.mimeType,
+            sizeBytes: attachment.sizeBytes,
+          })),
+        }),
       }
     );
     return mapMessage(data);
@@ -211,3 +222,49 @@ export const communicationService = {
     );
   },
 };
+
+async function uploadAttachment(file: File): Promise<{
+  fileId: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+}> {
+  const form = new FormData();
+  const extension = file.name.split(".").pop()?.toLowerCase();
+  const mimeType =
+    file.type ||
+    (extension === "pdf"
+      ? "application/pdf"
+      : extension === "png"
+        ? "image/png"
+        : extension === "jpg" || extension === "jpeg"
+          ? "image/jpeg"
+          : extension === "doc"
+            ? "application/msword"
+            : extension === "docx"
+              ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              : "");
+  if (!mimeType) throw new Error(`${file.name}: file type is not supported.`);
+  const uploadFile =
+    file.type === mimeType ? file : new File([file], file.name, { type: mimeType });
+  form.append("file", uploadFile);
+  const response = await fetchWithAuth("/api/files/upload", {
+    method: "POST",
+    body: form,
+  });
+  const result = (await response.json()) as ApiResponse<{
+    fileId: string;
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+  }>;
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "Could not upload attachment");
+  }
+  return {
+    fileId: result.data.fileId,
+    name: result.data.fileName,
+    mimeType: result.data.mimeType,
+    sizeBytes: result.data.sizeBytes,
+  };
+}

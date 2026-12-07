@@ -5,12 +5,21 @@ import { formatFileSize } from "../utils/format";
 
 const TEACHER_NAME = "Mrs. Silva"; // TODO: read from your auth context
 
+function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]) {
+  const incomingIds = new Set(incoming.map((message) => message.id));
+  const pendingMessages = current.filter(
+    (message) => message.id.startsWith("local-") && !incomingIds.has(message.id)
+  );
+  return [...incoming, ...pendingMessages];
+}
+
 export function useConversation({ kind, classId, threadId }: ConversationRef) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [loadedConversation, setLoadedConversation] = useState<string | null>(null);
-  const pending = useRef(new Map<string, { body: string; attachments: Attachment[] }>());
+  const pending = useRef(new Map<string, { body: string; files: File[] }>());
+  const loadedConversationRef = useRef<string | null>(null);
   const conversationKey =
     kind === "community" ? `community:${classId}` : `direct:${threadId ?? ""}`;
 
@@ -23,12 +32,18 @@ export function useConversation({ kind, classId, threadId }: ConversationRef) {
         classId,
         threadId
       });
-      setMessages(nextMessages);
+      setMessages((current) =>
+        loadedConversationRef.current === conversationKey
+          ? mergeMessages(current, nextMessages)
+          : nextMessages
+      );
       setError(null);
       setLoadedConversation(conversationKey);
+      loadedConversationRef.current = conversationKey;
     } catch {
       setError("Could not load this conversation.");
       setLoadedConversation(conversationKey);
+      loadedConversationRef.current = conversationKey;
     } finally {
       setLoading(false);
     }
@@ -45,21 +60,34 @@ export function useConversation({ kind, classId, threadId }: ConversationRef) {
           threadId
         });
         if (!active) return;
-        setMessages(nextMessages);
+        setMessages((current) =>
+          loadedConversationRef.current === conversationKey
+            ? mergeMessages(current, nextMessages)
+            : nextMessages
+        );
         setError(null);
         setLoadedConversation(conversationKey);
+        loadedConversationRef.current = conversationKey;
       } catch {
         if (!active) return;
         setError("Could not load this conversation.");
         setLoadedConversation(conversationKey);
+        loadedConversationRef.current = conversationKey;
       } finally {
         if (active) setLoading(false);
       }
     };
 
     void refresh();
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refresh();
+    }, 5000);
+    const onFocus = () => void refresh();
+    window.addEventListener("focus", onFocus);
     return () => {
       active = false;
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
     };
   }, [kind, classId, threadId, conversationKey]);
 
@@ -68,14 +96,16 @@ export function useConversation({ kind, classId, threadId }: ConversationRef) {
       const payload = pending.current.get(localId);
       if (!payload) return;
       try {
-        // TODO (real API): upload files to the file service first, then send their ids.
         const saved = await communicationService.sendMessage(
           { kind, classId, threadId },
           payload.body,
-          payload.attachments
+          payload.files
         );
         pending.current.delete(localId);
-        setMessages((prev) => prev.map((m) => (m.id === localId ? saved : m)));
+        setMessages((prev) => [
+          ...prev.filter((message) => message.id !== localId && message.id !== saved.id),
+          saved,
+        ]);
       } catch {
         setMessages((prev) =>
           prev.map((m) => (m.id === localId ? { ...m, status: "failed" } : m))
@@ -94,10 +124,11 @@ export function useConversation({ kind, classId, threadId }: ConversationRef) {
       const attachments: Attachment[] = files.map((f, i) => ({
         id: `att-${Date.now()}-${i}`,
         name: f.name,
-        sizeLabel: formatFileSize(f.size)
+        sizeLabel: formatFileSize(f.size),
+        mimeType: f.type,
       }));
       const localId = `local-${Date.now()}`;
-      pending.current.set(localId, { body, attachments });
+      pending.current.set(localId, { body, files });
 
       setMessages((prev) => [
         ...prev,
