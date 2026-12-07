@@ -2,6 +2,18 @@ import prisma from "../config/prisma.js";
 
 const profileInclude = {
   school: true,
+  parent: {
+    include: {
+      students: {
+        where: { isActive: true },
+        include: { user: true, class: true },
+      },
+      linkRequests: {
+        where: { status: "APPROVED" },
+        select: { studentId: true, relationship: true },
+      },
+    },
+  },
   teacher: {
     include: {
       classTeacherOf: {

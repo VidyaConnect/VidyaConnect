@@ -24,6 +24,13 @@ const ROLE_CONFIG = {
     idPrefix: 'TCH',
     idLabel: 'Teacher ID',
   },
+  PARENT: {
+    roleTitle: 'Parent / Guardian',
+    roleBadge: 'Parent',
+    accountType: 'Parent',
+    idPrefix: 'PAR',
+    idLabel: 'Parent ID',
+  },
 };
 
 export const SUPPORTED_ROLES = Object.keys(ROLE_CONFIG);
@@ -67,6 +74,57 @@ function accountSection(user, config, displayId) {
       { label: 'Account Status', value: user.isActive ? 'Active' : 'Inactive' },
     ],
   };
+}
+
+
+const RELATIONSHIP_LABELS = { FATHER: 'Father', MOTHER: 'Mother', GUARDIAN: 'Guardian' };
+
+// A parent's linked children, with the relationship from the approved link request
+function getChildren(user) {
+  const parent = user.parent;
+  if (!parent) return [];
+  const relationByStudent = new Map(
+    (parent.linkRequests || [])
+      .filter((r) => r.studentId)
+      .map((r) => [r.studentId, r.relationship])
+  );
+  return (parent.students || []).map((s) => ({
+    id: s.id,
+    name: s.user?.fullName || 'Student',
+    className: s.class
+      ? `${s.class.gradeLevel || ''} ${s.class.className || ''}`.trim() || NOT_ASSIGNED
+      : NOT_ASSIGNED,
+    relationship: RELATIONSHIP_LABELS[relationByStudent.get(s.id)] || 'Linked',
+  }));
+}
+
+function parentSections(user, config) {
+  return [
+    {
+      title: 'Personal Information',
+      icon: 'personal',
+      fields: [
+        { label: 'Full Name', value: user.fullName, editable: true },
+        { label: 'Occupation', value: user.parent?.occupation || NOT_PROVIDED },
+      ],
+    },
+    {
+      title: 'Contact Information',
+      icon: 'personal',
+      fields: [
+        { label: 'Email Address', value: user.email },
+        { label: 'Phone Number', value: user.phone || '', editable: true },
+      ],
+    },
+    {
+      title: 'Account Details',
+      icon: 'account',
+      fields: [
+        { label: 'Account Created', value: formatDateTime(user.createdAt) },
+        { label: 'Last Login', value: NOT_AVAILABLE },
+      ],
+    },
+  ];
 }
 
 function buildSections(user, config, displayId, extras) {
@@ -117,6 +175,10 @@ function buildSections(user, config, displayId, extras) {
     ];
   }
 
+  if (user.role === 'PARENT') {
+    return parentSections(user, config);
+  }
+
   // TEACHER
   const teacher = user.teacher;
   const cls = teacher?.classTeacherOf;
@@ -150,6 +212,10 @@ function buildSections(user, config, displayId, extras) {
 }
 
 function buildSummaryLine(user) {
+  if (user.role === 'PARENT') {
+    const n = getChildren(user).length;
+    return n === 0 ? 'No children linked yet' : n === 1 ? '1 child linked' : `${n} children linked`;
+  }
   if (user.role === 'ADMIN') return 'Full system access • All schools • All modules';
   if (user.role === 'SCHOOL_ADMIN') {
     return user.school ? `Managing ${user.school.name}` : 'No school assigned';
@@ -180,6 +246,7 @@ export function buildProfile(user, extras = {}) {
       { label: 'Status', value: user.isActive ? 'Active' : 'Inactive', isStatus: true },
     ],
     sections: buildSections(user, config, displayId, extras),
+    children: user.role === 'PARENT' ? getChildren(user) : undefined,
     security: { passwordMasked: '••••••••', twoFactorEnabled: false },
     lastUpdated: formatDateTime(user.updatedAt),
   };
