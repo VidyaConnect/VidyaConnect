@@ -15,6 +15,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../constants/colors";
 import { BottomTabBar } from "../../components/layout/BottomTabBar";
 import { TopBar } from "../../components/layout/TopBar";
+import { useAuth } from "../../context/AuthContext";
 import { useSelectedChild } from "../../features/children/hooks/selectedChild";
 import {
   communicationApi,
@@ -99,6 +100,12 @@ function DayDot({
 
 export default function ParentHomePage() {
   const router = useRouter();
+
+  // The parent's name comes from the login. "Parent" is shown only if it is missing.
+  const { user } = useAuth();
+  const loggedIn = user as unknown as { fullName?: string; name?: string } | null;
+  const parentName = loggedIn?.fullName ?? loggedIn?.name ?? "Parent";
+
   const params = useLocalSearchParams<{ studentId?: string; studentName?: string }>();
   const selectedChild = useSelectedChild();
   const studentId = params.studentId ?? selectedChild?.id;
@@ -185,7 +192,7 @@ export default function ParentHomePage() {
 
   return (
     <View style={styles.screen}>
-      <TopBar active="home" parentName={PARENT_NAME} />
+      <TopBar active="home" parentName={parentName} />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* Interactive greeting + attendance card */}
@@ -200,7 +207,7 @@ export default function ParentHomePage() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.greeting}>{greetingByTime()}</Text>
                 <Text style={styles.parentName} numberOfLines={1}>
-                  {PARENT_NAME}
+                  {parentName}
                 </Text>
               </View>
               <Ionicons

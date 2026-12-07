@@ -2,6 +2,7 @@ import crypto from "crypto";
 import prisma from "../config/prisma.js";
 import { httpError } from "../utils/httpError.js";
 import { uploadFile } from "./fileStorage.service.js";
+import { notifyLinkRequestCreated } from "./notificationEvents.service.js";
 
 const EXT = { "image/jpeg": "jpg", "image/png": "png", "application/pdf": "pdf" };
 
@@ -47,7 +48,7 @@ export const createLinkRequest = async (keycloakId, body, file) => {
     throw httpError(502, "Document upload failed.");
   }
 
-  return prisma.linkRequest.create({
+  const created = await prisma.linkRequest.create({
     data: {
       parentId: parent.id,
       admissionNumber: body.admissionNumber,
@@ -68,6 +69,15 @@ export const createLinkRequest = async (keycloakId, body, file) => {
       createdAt: true,
     },
   });
+
+  // Not awaited: the parent gets the answer at once.
+  void notifyLinkRequestCreated({
+    requestId: created.id,
+    schoolId: school?.id,
+    studentId: student?.id,
+  });
+
+  return created;
 };
 
 export const listMyLinkRequests = async (keycloakId) => {
@@ -94,7 +104,8 @@ export const listMyChildren = async (keycloakId) => {
 
   const [students, requests] = await Promise.all([
     prisma.student.findMany({
-      where: { parentId: parent.id, isActive: true },
+      // A student is linked to a parent through the StudentParent table.
+      where: { parents: { some: { parentId: parent.id } }, isActive: true },
       orderBy: { createdAt: "asc" },
       select: {
         id: true,

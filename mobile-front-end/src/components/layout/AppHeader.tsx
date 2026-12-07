@@ -1,9 +1,11 @@
 import { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { FontAwesome } from "@expo/vector-icons";
 import { colors } from "../../constants/colors";
+import { useNotifications } from "../../features/notifications/hooks/useNotifications";
 
 type FaName = React.ComponentProps<typeof FontAwesome>["name"];
 
@@ -13,7 +15,10 @@ interface AppHeaderProps {
   showBack?: boolean;
   onBack?: () => void;
   leftIcon?: FaName;
+  // Overrides what the bell does. By default it opens the notifications screen.
   onNotificationPress?: () => void;
+  // Set to false on the notifications screen itself.
+  showNotificationBell?: boolean;
   align?: "center" | "left";
 }
 
@@ -24,10 +29,21 @@ export function AppHeader({
   onBack,
   leftIcon,
   onNotificationPress,
+  showNotificationBell = true,
   align = "center"
 }: AppHeaderProps) {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { unreadCount } = useNotifications();
   const isLeft = align === "left";
+
+  function handleBellPress() {
+    if (onNotificationPress) {
+      onNotificationPress();
+      return;
+    }
+    router.push("/notifications");
+  }
 
   return (
     <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) }]}>
@@ -54,9 +70,20 @@ export function AppHeader({
       </View>
 
       <View style={[styles.side, styles.sideRight]}>
-        <Pressable onPress={onNotificationPress} hitSlop={12} style={styles.iconBtn}>
-          <FontAwesome name="bell" size={20} color={colors.surface} />
-        </Pressable>
+        {showNotificationBell ? (
+          <Pressable onPress={handleBellPress} hitSlop={12} style={styles.iconBtn}>
+            <FontAwesome name="bell" size={20} color={colors.surface} />
+            {unreadCount > 0 ? (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </Text>
+              </View>
+            ) : null}
+          </Pressable>
+        ) : (
+          <View style={styles.iconSpacer} />
+        )}
       </View>
     </View>
   );
@@ -135,5 +162,22 @@ const styles = StyleSheet.create({
   iconSpacer: {
     width: 22,
     height: 22
+  },
+  badge: {
+    position: "absolute",
+    top: -4,
+    right: -6,
+    minWidth: 16,
+    height: 16,
+    paddingHorizontal: 3,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.danger
+  },
+  badgeText: {
+    color: colors.surface,
+    fontSize: 10,
+    fontWeight: "700"
   }
 });
