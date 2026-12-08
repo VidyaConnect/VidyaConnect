@@ -1,33 +1,29 @@
-
----
-
-# `services/file-service/README.md`
-
-```md
 # File Service
 
-## Overview
+The file service stores private attachments in the configured S3-compatible bucket.
+The communication service records the returned `fileId` on a private-chat message.
 
-The File Service manages file upload, storage, and retrieval operations in VidyaConnect.
+## API
 
-## Responsibilities
+All routes require an authenticated `PARENT` or `TEACHER` account.
 
-- Handle file uploads
-- Manage file metadata
-- Provide file access APIs
-- Integrate with cloud storage
-- Manage stored files
+| Method | Path | Request | Description |
+|---|---|---|---|
+| POST | `/upload` | `multipart/form-data`, file field `file` | Upload one PDF, PNG, JPEG, DOC, or DOCX file (maximum 10 MB). Returns `fileId`, `fileName`, `mimeType`, and `sizeBytes`. |
+| GET | `/download/:id` | UUID in path | Download an uploaded communication attachment. |
 
-## Technology Stack
+When routed through the local or production Nginx gateway, these endpoints are
+available under `/api/files/`.
 
-- Node.js
-- Express.js
-- Docker
-- REST API
+## Local Development
 
-## Running Locally
+Install dependencies and start the service:
 
-Install dependencies:
-
-```bash
+```powershell
+cd backend/services/file-service
 npm install
+npm run dev
+```
+
+Set `AWS_ENDPOINT`, `AWS_REGION`, credentials, and `S3_BUCKET_NAME` for the
+local S3-compatible storage. The local Docker setup creates the default bucket.

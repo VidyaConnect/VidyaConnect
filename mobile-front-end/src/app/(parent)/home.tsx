@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   Animated,
   LayoutAnimation,
@@ -10,17 +10,24 @@ import {
   UIManager,
   View,
 } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../constants/colors";
 import { BottomTabBar } from "../../components/layout/BottomTabBar";
 import { TopBar } from "../../components/layout/TopBar";
 import { useAuth } from "../../context/AuthContext";
 import { useSelectedChild } from "../../features/children/hooks/selectedChild";
+import {
+  communicationApi,
+  getCommunicationErrorMessage,
+} from "../../features/communication/services/communicationApi";
 
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
+
+// TODO: replace with real data from your auth context / API
+const PARENT_NAME = "Mrs. Perera";
 
 type DayStatus = "P" | "A";
 
@@ -103,6 +110,49 @@ export default function ParentHomePage() {
   const selectedChild = useSelectedChild();
   const studentId = params.studentId ?? selectedChild?.id;
   const studentName = params.studentName ?? selectedChild?.name;
+  const [unreadMessageCount, setUnreadMessageCount] = useState<number | null>(null);
+  const [unreadMessageError, setUnreadMessageError] = useState<string | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      let threadId: string | null = null;
+      setUnreadMessageCount(null);
+      setUnreadMessageError(null);
+      const refreshUnreadCount = async () => {
+        if (!studentId) {
+          if (active) {
+            setUnreadMessageCount(0);
+            setUnreadMessageError(null);
+          }
+          return;
+        }
+        try {
+          if (!threadId) {
+            threadId = (await communicationApi.getThread(studentId)).id;
+          }
+          const count = await communicationApi.getUnreadCount(threadId);
+          if (active) {
+            setUnreadMessageCount(count);
+            setUnreadMessageError(null);
+          }
+        } catch (error) {
+          if (active) {
+            setUnreadMessageError(
+              getCommunicationErrorMessage(error, "Could not load unread messages.")
+            );
+          }
+        }
+      };
+
+      void refreshUnreadCount();
+      const interval = setInterval(() => void refreshUnreadCount(), 5000);
+      return () => {
+        active = false;
+        clearInterval(interval);
+      };
+    }, [studentId])
+  );
 
   // Attendance card
   const [expanded, setExpanded] = useState(false);
@@ -338,20 +388,39 @@ export default function ParentHomePage() {
           </Pressable>
         </Animated.View>
 
-        {/* Messages (navy stripe) */}
-        <Pressable style={styles.messagesCard}>
+                {/* Messages (navy stripe) */}
+        <Pressable
+          style={styles.messagesCard}
+          onPress={() => router.push("/messages")}
+          accessibilityRole="button"
+          accessibilityLabel="Open messages"
+        >
           <View style={styles.messageIcon}>
             <Ionicons name="chatbox-ellipses-outline" size={24} color={colors.navy} />
-            <View style={styles.redDot} />
+            {unreadMessageCount !== null && unreadMessageCount > 0 ? (
+              <View style={styles.redDot} />
+            ) : null}
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.cardTitle}>Messages</Text>
             <View style={styles.pendingRow}>
               <Ionicons name="mail-unread-outline" size={13} color={colors.navy} />
-              <Text style={[styles.pendingText, { color: colors.navy }]}>2 unread</Text>
+              <Text style={[styles.pendingText, { color: colors.navy }]}>
+                {unreadMessageError
+                  ? "Unread count unavailable"
+                  : unreadMessageCount === null
+                    ? "Checking messages..."
+                    : unreadMessageCount === 1
+                      ? "1 unread"
+                      : `${unreadMessageCount} unread`}
+              </Text>
             </View>
           </View>
-          <Pressable style={styles.messagesLink} hitSlop={8}>
+          <Pressable
+            style={styles.messagesLink}
+            hitSlop={8}
+            onPress={() => router.push("/messages")}
+          >
             <Text style={styles.messagesLinkText}>Open</Text>
             <Ionicons name="chevron-forward" size={16} color={colors.navy} />
           </Pressable>

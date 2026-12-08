@@ -1,4 +1,8 @@
-import { S3Client } from "@aws-sdk/client-s3";
+import {
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 
 export const s3Client = new S3Client({
   region: process.env.AWS_REGION || "ap-southeast-1",
@@ -11,3 +15,26 @@ export const s3Client = new S3Client({
 });
 
 export const S3_BUCKET = process.env.S3_BUCKET_NAME || "vidyaconnect-files-local";
+
+export async function uploadFile(key, buffer, contentType, metadata = {}) {
+  await s3Client.send(
+    new PutObjectCommand({
+      Bucket: S3_BUCKET,
+      Key: key,
+      Body: buffer,
+      ContentType: contentType,
+      Metadata: metadata,
+    })
+  );
+}
+
+export async function downloadFile(key) {
+  const result = await s3Client.send(
+    new GetObjectCommand({ Bucket: S3_BUCKET, Key: key })
+  );
+  return {
+    stream: result.Body,
+    contentType: result.ContentType,
+    metadata: result.Metadata ?? {},
+  };
+}
