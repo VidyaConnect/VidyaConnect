@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  AppState,
   Alert,
   Animated,
   Dimensions,
@@ -14,6 +15,8 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../constants/colors";
+import { getMyChildren } from "../../features/children/services/childrenApi";
+import { communicationApi } from "../../features/communication/services/communicationApi";
 import type { TabKey } from "./BottomTabBar";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
@@ -26,9 +29,9 @@ export const ITEMS: Item[] = [
   { key: "profile", label: "My Profile", icon: "person-outline", route: "/profile" },
   { key: "attendance", label: "Attendance", icon: "checkbox-outline", route: "/attendance" },
   { key: "announcement", label: "Announcements", icon: "megaphone-outline", route: "/announcements" },
-  { key: "messages", label: "Messages", icon: "chatbubble-outline" },
+  { key: "messages", label: "Messages", icon: "chatbubble-outline", route: "/messages" },
   { key: "calendar", label: "Calendar", icon: "calendar-outline", route: "/calendar" },
-  { key: "communities", label: "Communities", icon: "people-outline" },
+  { key: "communities", label: "Communities", icon: "people-outline", route: "/communities" },
   { key: "consent", label: "Consent Forms", icon: "create-outline" },
   { key: "notifications", label: "Notifications", icon: "notifications-outline", route: "/notifications" },
 ];
@@ -46,6 +49,7 @@ export function SideMenu({ visible, onClose, active, parentName }: Props) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const x = useRef(new Animated.Value(-PANEL_WIDTH)).current;
+  const [communityUnread, setCommunityUnread] = useState(0);
 
   useEffect(() => {
     if (visible) {
@@ -53,6 +57,51 @@ export function SideMenu({ visible, onClose, active, parentName }: Props) {
       Animated.timing(x, { toValue: 0, duration: 220, useNativeDriver: true }).start();
     }
   }, [visible, x]);
+
+  useEffect(() => {
+    let active = true;
+    let classIds: string[] = [];
+    let classesLoaded = false;
+    const refresh = async () => {
+      if (!classesLoaded) return;
+      try {
+        const counts = await Promise.all(
+          classIds.map((classId) => communicationApi.getCommunityUnreadCount(classId))
+        );
+        if (active) setCommunityUnread(counts.reduce((sum, count) => sum + count, 0));
+      } catch (error) {
+        console.warn("Could not refresh community unread counts.", error);
+      }
+    };
+
+    void getMyChildren()
+      .then((children) => {
+        if (!active) return;
+        classIds = Array.from(
+          new Set(
+            children
+              .filter((child) => child.status === "LINKED" && child.classId)
+              .map((child) => child.classId)
+              .filter((classId): classId is string => Boolean(classId))
+          )
+        );
+        classesLoaded = true;
+        void refresh();
+      })
+      .catch((error) => console.warn("Could not load communities for unread counts.", error));
+
+    const interval = setInterval(() => {
+      if (AppState.currentState === "active") void refresh();
+    }, 5000);
+    const appStateSubscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void refresh();
+    });
+    return () => {
+      active = false;
+      clearInterval(interval);
+      appStateSubscription.remove();
+    };
+  }, []);
 
   const close = (after?: () => void) => {
     Animated.timing(x, { toValue: -PANEL_WIDTH, duration: 180, useNativeDriver: true }).start(() => {
@@ -106,9 +155,18 @@ export function SideMenu({ visible, onClose, active, parentName }: Props) {
                   onPress={() => onItemPress(item)}
                 >
                   <Ionicons name={item.icon} size={22} color="#ffffff" />
-                  <Text style={[styles.itemText, isActive && styles.itemTextActive]}>
-                    {item.label}
-                  </Text>
+                  <View style={styles.itemLabelRow}>
+                    <Text style={[styles.itemText, isActive && styles.itemTextActive]}>
+                      {item.label}
+                    </Text>
+                    {item.key === "communities" && communityUnread > 0 ? (
+                      <View style={styles.unreadBadge}>
+                        <Text style={styles.unreadBadgeText}>
+                          {communityUnread > 99 ? "99+" : communityUnread}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
                 </Pressable>
               );
             })}
@@ -159,4 +217,15 @@ const styles = StyleSheet.create({
   itemActive: { backgroundColor: "rgba(255,255,255,0.12)" },
   itemText: { color: "#E5ECFA", fontSize: 16, fontWeight: "500" },
   itemTextActive: { color: "#ffffff", fontWeight: "800" },
+  itemLabelRow: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  unreadBadge: {
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 5,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.danger,
+  },
+  unreadBadgeText: { color: colors.surface, fontSize: 11, fontWeight: "800" },
 });
