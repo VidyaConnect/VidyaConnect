@@ -66,7 +66,7 @@ export default function AssignmentCreate() {
       const assignment = draftId ? await assignmentService.update(draftId, payload) : await assignmentService.create(payload)
       if (!draftId) setDraftId(assignment.id)
       if (publish) await assignmentService.publish(assignment.id)
-      router.push('/assignments/teacher')
+      router.push('/calendar/teacher')
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not save assignment') }
     finally { setSaving(false) }
   }
@@ -83,4 +83,4 @@ export default function AssignmentCreate() {
   </AssignmentPortalLayout>
 }
 
-function TopActions({router}:{router:ReturnType<typeof useRouter>}){return <header className="sticky top-0 z-20 flex min-h-[72px] items-center justify-end border-b border-slate-200 bg-white px-6 sm:px-10"><div className="flex gap-2 rounded-xl bg-slate-100 p-1"><button className="rounded-lg bg-white px-5 py-2.5 text-sm font-semibold shadow-sm">Post New Assignment</button><button onClick={()=>router.push('/assignments/teacher/tracking')} className="rounded-lg px-5 py-2.5 text-sm text-slate-600">View Submissions</button><button onClick={()=>router.push('/assignments/teacher')} className="rounded-lg px-5 py-2.5 text-sm text-slate-600">Assignment Calendar</button></div></header>}
+function TopActions({router}:{router:ReturnType<typeof useRouter>}){return <header className="sticky top-20 z-20 flex min-h-[72px] items-center justify-end border-b border-slate-200 bg-white px-6 sm:px-10"><div className="flex gap-2 rounded-xl bg-slate-100 p-1"><button className="rounded-lg bg-white px-5 py-2.5 text-sm font-semibold shadow-sm">Post New Assignment</button><button onClick={()=>router.push('/assignments/teacher/tracking')} className="rounded-lg px-5 py-2.5 text-sm text-slate-600">View Submissions</button><button onClick={()=>router.push('/calendar/teacher')} className="rounded-lg px-5 py-2.5 text-sm text-slate-600">Calendar</button></div></header>}

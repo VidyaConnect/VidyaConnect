@@ -177,7 +177,7 @@ export function CalendarView({ role }: { role: CalendarRole }) {
       {selected && !form.open && (
         <EventDetailsModal
           event={selected}
-          permissions={perms}
+          permissions={selected.source === 'assignment' ? { canCreate: false, canEdit: false, canDelete: false } : perms}
           onClose={() => setSelected(null)}
           onEdit={(ev) => setForm({ open: true, event: ev })}
           onDelete={handleDelete}

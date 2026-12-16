@@ -1,367 +1,60 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import SubNav from '@/components/SubNav'
 import Topbar from '@/components/Topbar'
 import { schoolAdminMenu } from '@/components/portalMenus'
-
-const menuItems = schoolAdminMenu;
-
-
-// Metrics Icons
-const UsersIcon = () => (
-  <svg className="h-6 w-6 text-[#073b78]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-    <circle cx="9" cy="7" r="4" />
-    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-  </svg>
-)
-
-const TeacherIcon = () => (
-  <svg className="h-6 w-6 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
-    <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-  </svg>
-)
-
-const CheckIcon = () => (
-  <svg className="h-6 w-6 text-sky-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-    <circle cx="12" cy="12" r="10" />
-    <polyline points="12 6 12 12 16 14" />
-  </svg>
-)
-
-const AlertExclamationIcon = () => (
-  <svg className="h-6 w-6 text-red-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-    <line x1="12" y1="9" x2="12" y2="13" />
-    <line x1="12" y1="17" x2="12.01" y2="17" />
-  </svg>
-)
+import { useAuth } from '@/features/auth/hooks/userAuth'
+import { attendanceService } from '@/features/attendance/services/attendanceService'
+import type { AttendanceSummary } from '@/features/attendance/types'
+import { getAnnouncements } from '@/features/announcements/services/announcementService'
+import type { Announcement } from '@/features/announcements/types/announcement'
 
 export default function SchoolAdminDashboard() {
-  const [searchTerm, setSearchTerm] = useState('')
-  const [trendType, setTrendType] = useState<'daily' | 'weekly'>('weekly')
+  const router = useRouter()
+  const { user, isInitialized } = useAuth()
+  const [summary, setSummary] = useState<AttendanceSummary | null>(null)
+  const [announcements, setAnnouncements] = useState<Announcement[]>([])
+  const [error, setError] = useState('')
 
-  return (
-    <div className="min-h-screen bg-[#f7f8fa] font-sans text-[#25272c]">
-      <header className="sticky top-0 z-30">
-        <Topbar
-          userRole="school-admin"
-          searchValue={searchTerm}
-          onSearch={setSearchTerm}
-          searchPlaceholder="Search students, teachers, or classes..."
-        />
-        <SubNav items={schoolAdminMenu} />
-      </header>
+  useEffect(() => {
+    if (!isInitialized) return
+    if (!user || user.role !== 'SCHOOL_ADMIN') { router.replace('/login'); return }
+    Promise.allSettled([attendanceService.getAdminOverview(), getAnnouncements()]).then((results) => {
+      const [attendance, news] = results
+      if (attendance.status === 'fulfilled') {
+        const total = attendance.value.present + attendance.value.absent + attendance.value.late + attendance.value.notMarked
+        setSummary({ presentToday: attendance.value.present, absentToday: attendance.value.absent, lateToday: attendance.value.late, notMarkedToday: attendance.value.notMarked, totalEnrollment: total, percentage: total ? Math.round((attendance.value.present + attendance.value.late) / total * 100) : 0 })
+      }
+      if (news.status === 'fulfilled') setAnnouncements(news.value.slice(0, 4))
+      if (attendance.status === 'rejected' && news.status === 'rejected') setError('Dashboard data could not be loaded. Please try again.')
+    })
+  }, [isInitialized, user, router])
 
-      <main className="mx-auto w-full max-w-[1480px] px-6 pb-8 pt-8">
-        {/* Dashboard Header */}
-        <div className="mb-6 flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold leading-tight text-[#003b78]">Admin Dashboard</h1>
-            <p className="mt-1.5 text-sm text-[#555962]">Welcome back, Principal Henderson. Here is what's happening today.</p>
-          </div>
-
-          {/* Date Picker Button */}
-          <button className="inline-flex items-center gap-2 rounded-lg border border-[#cfd4dd] bg-white px-3 py-1.5 text-sm font-bold text-[#475569] shadow-sm hover:bg-slate-50 transition-colors">
-            <svg className="h-4 w-4 text-[#64748b]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-              <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-              <line x1="16" y1="2" x2="16" y2="6" />
-              <line x1="8" y1="2" x2="8" y2="6" />
-              <line x1="3" y1="10" x2="21" y2="10" />
-            </svg>
-            Jun 24, 2026
-          </button>
+  const attendance = summary ? `${summary.percentage}%` : '—'
+  return <div className="min-h-screen bg-slate-50 text-slate-900">
+    <header className="sticky top-0 z-30"><Topbar userRole="school-admin" userName={user?.fullName} searchPlaceholder="Search students, teachers, or classes..."/><SubNav items={schoolAdminMenu}/></header>
+    <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-4"><div><p className="text-sm font-semibold text-teal-700">School overview</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-[#073b78]">Welcome, {user?.fullName || 'School administrator'}</h1><p className="mt-2 text-sm text-slate-600">Today’s attendance and the latest updates for your school.</p></div><p className="rounded-lg border bg-white px-3 py-2 text-sm text-slate-600">{new Intl.DateTimeFormat(undefined,{dateStyle:'medium'}).format(new Date())}</p></div>
+      {error && <p role="alert" className="mb-5 rounded-lg bg-amber-50 p-4 text-sm text-amber-900">{error}</p>}
+      <section aria-label="School attendance summary" className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Metric label="Attendance today" value={attendance} detail={summary ? `${summary.presentToday + summary.lateToday} present or late` : 'Live school summary'} tone="teal"/>
+        <Metric label="Absent today" value={summary?.absentToday ?? '—'} detail="Based on attendance records"/>
+        <Metric label="Not marked" value={summary?.notMarkedToday ?? '—'} detail="Classes still to complete attendance" tone="amber"/>
+        <Metric label="Classes tracked" value={summary ? summary.totalEnrollment : '—'} detail="Students included in today’s summary"/>
+      </section>
+      <section className="mb-6 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+        <div className="rounded-xl border bg-white p-5 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold text-[#073b78]">Attendance by class</h2><p className="mt-1 text-sm text-slate-500">Live completion status for today</p></div><button onClick={()=>router.push('/attendance/school-admin')} className="rounded-lg bg-[#073b78] px-4 py-2 text-sm font-semibold text-white">Open attendance</button></div>
+          {summary ? <div className="mt-5 space-y-4">{[ {label:'Present',value:summary.presentToday,color:'bg-emerald-600'}, {label:'Absent',value:summary.absentToday,color:'bg-rose-500'}, {label:'Late',value:summary.lateToday,color:'bg-amber-500'}, {label:'Not marked',value:summary.notMarkedToday,color:'bg-slate-400'} ].map(row=><div key={row.label}><div className="mb-1 flex justify-between text-sm"><span className="font-medium">{row.label}</span><span className="text-slate-500">{row.value}</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className={`h-full ${row.color}`} style={{width:`${summary.totalEnrollment?Math.min(100,row.value/summary.totalEnrollment*100):0}%`}}/></div></div>)}</div> : <Empty text="Attendance summary will appear when records are available."/>}
         </div>
-
-        {/* 4 Cards Grid */}
-        <div className="mb-6 grid grid-cols-4 gap-4">
-          {/* Card 1: Total Students */}
-          <div className="rounded-lg border border-[#cfd4dd] bg-white p-4 shadow-sm flex flex-col justify-between h-auto gap-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#64748b]">Total Students</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100">
-                <UsersIcon />
-              </span>
-            </div>
-            <div className="flex items-end justify-between">
-              <h2 className="text-3xl font-bold text-[#0f172a]">847</h2>
-              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
-                +2.4%
-              </span>
-            </div>
-          </div>
-
-          {/* Card 2: Active Teachers */}
-          <div className="rounded-lg border border-[#cfd4dd] bg-white p-4 shadow-sm flex flex-col justify-between h-auto gap-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#64748b]">Active Teachers</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50">
-                <TeacherIcon />
-              </span>
-            </div>
-            <div className="flex items-end justify-between">
-              <h2 className="text-3xl font-bold text-[#0f172a]">52</h2>
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700">
-                Active Now
-              </span>
-            </div>
-          </div>
-
-          {/* Card 3: Attendance */}
-          <div className="rounded-lg border border-[#cfd4dd] bg-white p-4 shadow-sm flex flex-col justify-between h-auto gap-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#64748b]">Attendance</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-50">
-                <CheckIcon />
-              </span>
-            </div>
-            <div className="flex items-end justify-between">
-              <h2 className="text-3xl font-bold text-[#0f172a]">91%</h2>
-              <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-800">
-                Excellent
-              </span>
-            </div>
-          </div>
-
-          {/* Card 4: Action Required */}
-          <div className="rounded-lg border border-[#cfd4dd] bg-white p-4 shadow-sm flex flex-col justify-between h-auto gap-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#64748b]">Action Required</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-50 relative">
-                <AlertExclamationIcon />
-                <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-red-600" />
-              </span>
-            </div>
-            <div className="flex items-end justify-between">
-              <h2 className="text-xl font-bold text-red-600">7 Pending Forms</h2>
-            </div>
-          </div>
-        </div>
-
-        {/* Attendance overview & subscription grid */}
-        <div className="mb-6 grid grid-cols-12 gap-6">
-          {/* Attendance Chart (left 8 columns) */}
-          <div className="col-span-8 rounded-lg border border-[#cfd4dd] bg-white p-5 shadow-sm flex flex-col">
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-lg font-bold text-[#003b78]">Attendance Overview</h3>
-              <div className="inline-flex rounded-lg bg-slate-100 p-1">
-                <button
-                  onClick={() => setTrendType('daily')}
-                  className={`rounded-md px-4 py-1.5 text-sm font-bold transition-all ${
-                    trendType === 'daily' ? 'bg-white text-[#0f172a] shadow-sm' : 'text-[#64748b] hover:text-[#0f172a]'
-                  }`}
-                >
-                  Daily
-                </button>
-                <button
-                  onClick={() => setTrendType('weekly')}
-                  className={`rounded-md px-4 py-1.5 text-sm font-bold transition-all ${
-                    trendType === 'weekly' ? 'bg-white text-[#0f172a] shadow-sm' : 'text-[#64748b] hover:text-[#0f172a]'
-                  }`}
-                >
-                  Weekly
-                </button>
-              </div>
-            </div>
-
-            {/* Horizontal Bar Chart list */}
-            <div className="space-y-6 flex-1 justify-center flex flex-col">
-              {/* Row 1 */}
-              <div>
-                <div className="mb-1 flex items-center justify-between text-sm font-bold text-slate-700">
-                  <span>Grade 1A</span>
-                  <span className="font-black text-[#007c6d]">98%</span>
-                </div>
-                <div className="h-4 w-full rounded-full bg-slate-100">
-                  <div className="h-full rounded-full bg-[#007c6d]" style={{ width: '98%' }} />
-                </div>
-              </div>
-
-              {/* Row 2 */}
-              <div>
-                <div className="mb-1 flex items-center justify-between text-sm font-bold text-slate-700">
-                  <span>Grade 3B</span>
-                  <span className="font-black text-[#007c6d]">92%</span>
-                </div>
-                <div className="h-4 w-full rounded-full bg-slate-100">
-                  <div className="h-full rounded-full bg-[#007c6d]" style={{ width: '92%' }} />
-                </div>
-              </div>
-
-              {/* Row 3 */}
-              <div>
-                <div className="mb-1 flex items-center justify-between text-sm font-bold text-slate-700">
-                  <span>Grade 5C</span>
-                  <span className="font-black text-indigo-600">85%</span>
-                </div>
-                <div className="h-4 w-full rounded-full bg-slate-100">
-                  <div className="h-full rounded-full bg-indigo-500" style={{ width: '85%' }} />
-                </div>
-              </div>
-
-              {/* Row 4 */}
-              <div>
-                <div className="mb-1 flex items-center justify-between text-sm font-bold text-slate-700">
-                  <span>Grade 8A</span>
-                  <span className="font-black text-red-600">68%</span>
-                </div>
-                <div className="h-4 w-full rounded-full bg-slate-100">
-                  <div className="h-full rounded-full bg-red-500" style={{ width: '68%' }} />
-                </div>
-              </div>
-            </div>
-
-            {/* X-axis legends */}
-            <div className="mt-6 flex items-center justify-between text-xs font-bold text-slate-400 border-t border-slate-100 pt-3">
-              <span>0%</span>
-              <span>25%</span>
-              <span>50%</span>
-              <span>75%</span>
-              <span>100%</span>
-            </div>
-          </div>
-
-          {/* Subscription & Pending Forms (right 4 columns) */}
-          <div className="col-span-4 flex flex-col gap-6">
-            {/* Subscription Box */}
-            <div className="rounded-lg border border-[#cfd4dd] bg-[#073b78] p-5 text-white shadow-sm flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between">
-                  <h3 className="text-base font-bold text-white">Subscription Status</h3>
-                  <span className="rounded bg-emerald-500 px-2 py-0.5 text-[10px] font-bold text-white uppercase tracking-wider">Active</span>
-                </div>
-                <div className="mt-4 space-y-2 border-t border-white/10 pt-4">
-                  <div className="flex justify-between text-xs font-semibold">
-                    <span className="text-white/70">Current Plan</span>
-                    <span>Standard Enterprise</span>
-                  </div>
-                  <div className="flex justify-between text-xs font-semibold">
-                    <span className="text-white/70">Monthly Amount</span>
-                    <span className="font-bold">LKR 5,000</span>
-                  </div>
-                  <div className="flex justify-between text-xs font-semibold">
-                    <span className="text-white/70">Renewal Date</span>
-                    <span>Nov 12, 2023</span>
-                  </div>
-                </div>
-              </div>
-              <button className="mt-6 w-full rounded-lg bg-white hover:bg-slate-50 py-2 text-xs font-bold text-[#073b78] shadow transition-all">
-                Manage Billing
-              </button>
-            </div>
-
-            {/* Pending Forms Box */}
-            <div className="rounded-lg border border-[#cfd4dd] bg-white p-5 shadow-sm flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between">
-                  <h3 className="text-base font-bold text-[#0f172a]">Pending Forms</h3>
-                  <span className="rounded bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700 uppercase tracking-wider">7 Urgent</span>
-                </div>
-
-                <div className="mt-4 space-y-2">
-                  {/* Form 1 */}
-                  <div className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 p-2.5 hover:bg-slate-100 transition-colors">
-                    <div>
-                      <p className="text-xs font-bold text-[#0f172a]">Field Trip: Zoo Visit</p>
-                      <p className="text-[10px] text-slate-500 mt-0.5">Due in 2 days &bull; 124/300 signed</p>
-                    </div>
-                    <span className="text-slate-400 text-base">&rsaquo;</span>
-                  </div>
-                  {/* Form 2 */}
-                  <div className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 p-2.5 hover:bg-slate-100 transition-colors">
-                    <div>
-                      <p className="text-xs font-bold text-[#0f172a]">Annual Medical Waiver</p>
-                      <p className="text-[10px] text-slate-500 mt-0.5">Due in 5 days &bull; 45/300 signed</p>
-                    </div>
-                    <span className="text-slate-400 text-base">&rsaquo;</span>
-                  </div>
-                </div>
-              </div>
-
-              <button className="mt-4 text-left text-xs font-bold text-[#007c6d] hover:text-[#005f54] inline-flex items-center gap-1">
-                View All Forms &rarr;
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Announcements card */}
-        <div className="rounded-lg border border-[#cfd4dd] bg-white p-5 shadow-sm flex flex-col">
-          <div className="mb-4 flex items-center justify-between border-b border-[#cfd4dd] pb-3">
-            <h3 className="text-lg font-bold text-[#003b78]">Recent Announcements</h3>
-            <button className="rounded-lg bg-[#073b78] hover:bg-[#062f60] px-3 py-1.5 text-xs font-bold text-white shadow-sm transition-colors">
-              + Post Announcement
-            </button>
-          </div>
-
-          {/* Log entries */}
-          <div className="divide-y divide-[#cfd4dd]">
-            {/* Log 1 */}
-            <div className="flex items-center justify-between py-3">
-              <div className="flex items-center gap-4">
-                <div className="flex h-10 w-10 flex-col items-center justify-center rounded-lg bg-slate-100 font-bold border border-slate-200">
-                  <span className="text-[10px] text-[#64748b] leading-none">Nov</span>
-                  <span className="text-sm text-[#0f172a] leading-tight mt-0.5">23</span>
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-[#0f172a]">Mid-Term Holiday Schedule Updated</h4>
-                  <p className="text-xs text-[#64748b] mt-0.5">The revised schedule for the upcoming November holidays is now available in the teacher portal.</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="flex -space-x-2">
-                  <div className="h-6 w-6 rounded-full bg-[#cbd5e1] border-2 border-white flex items-center justify-center text-[8px] font-bold text-slate-700 select-none">JA</div>
-                  <div className="h-6 w-6 rounded-full bg-[#dce7f3] border-2 border-white flex items-center justify-center text-[8px] font-bold text-[#003b78] select-none">MK</div>
-                </div>
-                <span className="text-[10px] font-bold text-[#94a3b8] min-w-[50px] text-right">2h ago</span>
-              </div>
-            </div>
-
-            {/* Log 2 */}
-            <div className="flex items-center justify-between py-3">
-              <div className="flex items-center gap-4">
-                <div className="flex h-10 w-10 flex-col items-center justify-center rounded-lg bg-slate-100 font-bold border border-slate-200">
-                  <span className="text-[10px] text-[#64748b] leading-none">Nov</span>
-                  <span className="text-sm text-[#0f172a] leading-tight mt-0.5">22</span>
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-[#0f172a]">Parent-Teacher Meeting Day (Grade 5-8)</h4>
-                  <p className="text-xs text-[#64748b] mt-0.5">Registration for time slots is now open via the mobile app for all parents.</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="h-6 w-6 rounded-full bg-[#fee2e2] border-2 border-white flex items-center justify-center text-[8px] font-bold text-red-700 select-none">AL</div>
-                <span className="text-[10px] font-bold text-[#94a3b8] min-w-[50px] text-right">1d ago</span>
-              </div>
-            </div>
-
-            {/* Log 3 */}
-            <div className="flex items-center justify-between py-3">
-              <div className="flex items-center gap-4">
-                <div className="flex h-10 w-10 flex-col items-center justify-center rounded-lg bg-slate-100 font-bold border border-slate-200">
-                  <span className="text-[10px] text-[#64748b] leading-none">Nov</span>
-                  <span className="text-sm text-[#0f172a] leading-tight mt-0.5">21</span>
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-[#0f172a]">Server Maintenance: System Downtime</h4>
-                  <p className="text-xs text-[#64748b] mt-0.5">The management portal will be offline for 2 hours this Sunday for security patches.</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="text-[10px] font-bold text-[#94a3b8] min-w-[50px] text-right">2d ago</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </main>
-
-      {/* Floating Action '+' Button */}
-      <button className="fixed bottom-8 right-8 flex h-12 w-12 items-center justify-center rounded-full bg-[#007c6d] hover:bg-[#005f54] text-white shadow-lg transition-all text-xl font-bold">
-        +
-      </button>
-    </div>
-  )
+        <div className="rounded-xl border bg-white p-5 shadow-sm"><div className="flex items-center justify-between gap-2"><div><h2 className="text-lg font-bold text-[#073b78]">School actions</h2><p className="mt-1 text-sm text-slate-500">Shortcuts to active tools</p></div></div><div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"><Action title="Review attendance" desc="Classes and absence follow-up" onClick={()=>router.push('/attendance/school-admin')}/><Action title="School calendar" desc="View upcoming school events" onClick={()=>router.push('/calendar/school-admin')}/><Action title="Manage announcements" desc="Share updates with your community" onClick={()=>router.push('/announcements/school-admin')}/><Action title="Review reports" desc="Open attendance reports" onClick={()=>router.push('/attendance/school-admin')}/></div></div>
+      </section>
+      <section className="rounded-xl border bg-white shadow-sm"><div className="flex flex-wrap items-center justify-between gap-3 border-b p-5"><div><h2 className="text-lg font-bold text-[#073b78]">Recent announcements</h2><p className="mt-1 text-sm text-slate-500">Latest updates available to your school</p></div><button onClick={()=>router.push('/announcements/school-admin')} className="rounded-lg border px-4 py-2 text-sm font-semibold text-slate-700">View announcements</button></div>{announcements.length ? <div className="divide-y">{announcements.map(item=><article key={item.id} className="flex flex-wrap items-start justify-between gap-3 p-5"><div><h3 className="font-semibold">{item.title}</h3><p className="mt-1 line-clamp-2 text-sm text-slate-600">{item.content}</p></div><time className="shrink-0 text-xs text-slate-500">{new Date(item.createdAt).toLocaleDateString()}</time></article>)}</div> : <Empty text="No announcements to show yet."/>}</section>
+    </main>
+  </div>
 }
+
+function Metric({label,value,detail,tone='blue'}:{label:string;value:string|number;detail:string;tone?:'blue'|'teal'|'amber'}) { const colors={blue:'text-[#073b78]',teal:'text-teal-700',amber:'text-amber-700'}; return <div className="rounded-xl border bg-white p-5 shadow-sm"><p className="text-sm font-medium text-slate-500">{label}</p><p className={`mt-3 text-3xl font-bold ${colors[tone]}`}>{value}</p><p className="mt-2 text-xs text-slate-500">{detail}</p></div> }
+function Action({title,desc,onClick}:{title:string;desc:string;onClick:()=>void}) { return <button onClick={onClick} className="rounded-lg border border-slate-200 p-4 text-left transition hover:border-teal-300 hover:bg-teal-50"><span className="font-semibold text-slate-800">{title} →</span><span className="mt-1 block text-xs text-slate-500">{desc}</span></button> }
+function Empty({text}:{text:string}) { return <p className="p-6 text-sm text-slate-500">{text}</p> }

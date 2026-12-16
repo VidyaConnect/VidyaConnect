@@ -69,6 +69,11 @@ export function EventDetailsModal({
           )}
         </div>
       )}
+      {event.source === 'assignment' && event.assignmentId && (
+        <a href={`/assignments/teacher/tracking?assignmentId=${encodeURIComponent(event.assignmentId)}`} className="mt-5 inline-flex rounded-md bg-[#0b3d91] px-3 py-2 text-sm font-semibold text-white hover:opacity-90">
+          View assignment progress
+        </a>
+      )}
     </Modal>
   );
 }

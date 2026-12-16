@@ -1,17 +1,10 @@
 interface ClassSelectorProps {
   selectedClass: string
   onChange: (classId: string) => void
+  classes: Array<{ id: string; name: string }>
 }
 
-export default function ClassSelector({ selectedClass, onChange }: ClassSelectorProps) {
-  const classes = [
-    { id: 'all', name: 'All Classes' },
-    { id: '1A', name: 'Grade 1A' },
-    { id: '3B', name: 'Grade 3B' },
-    { id: '5C', name: 'Grade 5C' },
-    { id: '8A', name: 'Grade 8A' },
-  ]
-
+export default function ClassSelector({ selectedClass, onChange, classes }: ClassSelectorProps) {
   return (
     <select
       value={selectedClass}

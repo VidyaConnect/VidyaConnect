@@ -5,8 +5,10 @@ import { attendanceService, getAttendanceDate } from '@/features/attendance/serv
 export const useAttendance = () => {
   const [students, setStudents] = useState<StudentAttendance[]>([])
   const [selectedClass, setSelectedClass] = useState<ClassInfo>({
-    id: '8A',
-    name: 'Grade 8A',
+    // The authenticated attendance API resolves the teacher's assigned class
+    // when no class ID is supplied. Never send a display label or mock ID here.
+    id: '',
+    name: 'Your assigned class',
     grade: '8',
     section: 'A',
     totalStudents: 0,
@@ -47,8 +49,8 @@ export const useAttendance = () => {
   }, [])
 
   useEffect(() => {
-    void refreshRoster(selectedClass.id)
-  }, [refreshRoster, selectedClass.id])
+    void refreshRoster()
+  }, [refreshRoster])
 
   const updateAttendanceStatus = useCallback(
     async (studentId: string, date: string, status: 'P' | 'A' | 'L' | 'E') => {
@@ -78,15 +80,15 @@ export const useAttendance = () => {
   const markAllPresent = useCallback(async () => {
     setLoading(true)
     try {
-      await attendanceService.markAllPresent(selectedClass.id)
-      await refreshRoster(selectedClass.id)
+      await attendanceService.markAllPresent()
+      await refreshRoster()
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : 'Failed to mark all present'
       setError(message)
     } finally {
       setLoading(false)
     }
-  }, [refreshRoster, selectedClass.id])
+  }, [refreshRoster])
 
   const saveAttendance = useCallback(async () => {
     setLoading(true)
@@ -100,8 +102,8 @@ export const useAttendance = () => {
         })
         .filter(Boolean) as Array<{ studentId: string; status: 'P' | 'A' | 'L' | 'E' }>
 
-      await attendanceService.saveAttendance(selectedClass.id, today, records)
-      await refreshRoster(selectedClass.id)
+      await attendanceService.saveAttendance(undefined, today, records)
+      await refreshRoster()
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : 'Failed to save attendance'
       setError(message)
@@ -109,7 +111,7 @@ export const useAttendance = () => {
     } finally {
       setLoading(false)
     }
-  }, [refreshRoster, selectedClass.id, students])
+  }, [refreshRoster, students])
 
   const getSummary = useCallback(() => summary, [summary])
 

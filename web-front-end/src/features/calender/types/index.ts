@@ -15,6 +15,8 @@ export type EventScope = 'PLATFORM' | 'SCHOOL' | 'CLASS';
 
 export interface CalendarEvent {
   id: string;
+  source?: 'calendar' | 'assignment';
+  assignmentId?: string;
   schoolId?: string | null;
   title: string;
   description?: string | null;
