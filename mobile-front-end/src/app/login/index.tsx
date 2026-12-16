@@ -1,34 +1,42 @@
+import { useState } from "react";
 import { useRouter } from "expo-router";
-import { View, StyleSheet, Text } from "react-native";
+import { View, StyleSheet, Text, TextInput, ActivityIndicator } from "react-native";
 import { PrimaryButton } from "../../components/ui/PrimaryButton";
 import { ScreenContainer } from "../../components/layout/ScreenContainer";
 import { useAuth } from "../../context/AuthContext";
 import { colors } from "../../constants/colors";
-import { UserRole } from "../../types";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { loginAs } = useAuth();
+  const { login } = useAuth();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleLogin = async (role: UserRole) => {
-    await loginAs(role);
-    router.replace("/attendance");
+  const handleLogin = async () => {
+    setError("");
+    setLoading(true);
+    try {
+      await login(email.trim(), password);
+      router.replace("/");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not sign in. Check the server and credentials.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <ScreenContainer>
       <View style={styles.wrapper}>
         <Text style={styles.brand}>VidyaConnect</Text>
-        <Text style={styles.title}>Choose your role</Text>
-        <Text style={styles.subtitle}>
-          Open the attendance experience designed for teachers, parents, or school admins.
-        </Text>
-
-        <View style={styles.buttonGroup}>
-          <PrimaryButton label="Teacher" onPress={() => handleLogin("teacher")} />
-          <PrimaryButton label="School Admin" onPress={() => handleLogin("school-admin")} />
-          <PrimaryButton label="Parent" onPress={() => handleLogin("parent")} />
-        </View>
+        <Text style={styles.title}>Sign in</Text>
+        <Text style={styles.subtitle}>Use your VidyaConnect account to continue.</Text>
+        <TextInput autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} placeholder="Email address" style={styles.input} />
+        <TextInput secureTextEntry value={password} onChangeText={setPassword} placeholder="Password" style={styles.input} />
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {loading ? <ActivityIndicator color={colors.primary} /> : <PrimaryButton label="Sign in" onPress={handleLogin} />}
       </View>
     </ScreenContainer>
   );
@@ -59,8 +67,6 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginBottom: 8
   },
-  buttonGroup: {
-    gap: 14,
-    marginTop: 8
-  }
+  input: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16, color: colors.text },
+  error: { color: "#b91c1c", fontSize: 14 }
 });

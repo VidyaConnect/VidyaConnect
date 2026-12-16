@@ -1,35 +1,66 @@
-import React, { createContext, useContext, useMemo, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { authApiClient, setApiToken } from "../services/api";
 import { UserProfile, UserRole } from "../types";
 
 interface AuthContextProps {
   user: UserProfile | null;
-  loginAs: (role: UserRole) => Promise<void>;
-  logout: () => void;
+  isInitialized: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextProps | undefined>(undefined);
 
-const initialUser: UserProfile | null = null;
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<UserProfile | null>(initialUser);
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [isInitialized, setIsInitialized] = useState(false);
 
-  const loginAs = async (role: UserRole) => {
-    const profile: UserProfile = {
-      id: "user-1",
-      name: role === "teacher" ? "Ms. Perera" : role === "parent" ? "Nithi Fernando" : "School Admin",
-      role
-    };
+  useEffect(() => {
+    void (async () => {
+      try {
+        const [token, profile] = await Promise.all([
+          AsyncStorage.getItem("accessToken"),
+          AsyncStorage.getItem("userProfile")
+        ]);
+        if (token && profile) {
+          setApiToken(token);
+          setUser(JSON.parse(profile) as UserProfile);
+        }
+      } catch {
+        await AsyncStorage.multiRemove(["accessToken", "refreshToken", "userProfile"]);
+        setApiToken(null);
+      } finally {
+        setIsInitialized(true);
+      }
+    })();
+  }, []);
+
+  const login = async (email: string, password: string) => {
+    const response = await authApiClient.post("/auth/login", { email, password });
+    const result = response.data?.data;
+    if (!result?.accessToken || !result?.user) throw new Error("Sign-in response was incomplete");
+    const rawRole = String(result.user.role).toUpperCase();
+    const role: UserRole = rawRole === "PARENT" ? "parent" : rawRole === "TEACHER" ? "teacher" : "school-admin";
+    const profile: UserProfile = { id: result.user.id, name: result.user.fullName, role };
+    await Promise.all([
+      AsyncStorage.setItem("accessToken", result.accessToken),
+      AsyncStorage.setItem("refreshToken", result.refreshToken || ""),
+      AsyncStorage.setItem("userProfile", JSON.stringify(profile))
+    ]);
+    setApiToken(result.accessToken);
     setUser(profile);
   };
 
-  const logout = () => {
+  const logout = async () => {
+    await AsyncStorage.multiRemove(["accessToken", "refreshToken", "userProfile"]);
+    setApiToken(null);
     setUser(null);
   };
 
   const value = useMemo(
-    () => ({ user, loginAs, logout }),
-    [user]
+    () => ({ user, isInitialized, login, logout }),
+    [user, isInitialized]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -61,7 +61,7 @@ export function AdminAttendanceDashboardScreen() {
           />
         </View>
       }
-      tabBar={<BottomTabBar active="classes" />}
+      tabBar={<BottomTabBar active="attendance" />}
     >
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.statsGrid}>

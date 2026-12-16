@@ -10,6 +10,7 @@ import {
 import { useRouter } from "expo-router";
 import { FontAwesome } from "@expo/vector-icons";
 import { AppHeader, ScreenShell } from "../../../components/layout/AppHeader";
+import { BottomTabBar } from "../../../components/layout/BottomTabBar";
 import { SearchField } from "../../../components/ui/SearchField";
 import { InitialsAvatar } from "../../../components/ui/InitialsAvatar";
 import { PrimaryButton } from "../../../components/ui/PrimaryButton";
@@ -84,6 +85,7 @@ export function TeacherMarkAttendanceScreen() {
           />
         </View>
       }
+      tabBar={<BottomTabBar active="attendance" />}
     >
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.summaryRow}>

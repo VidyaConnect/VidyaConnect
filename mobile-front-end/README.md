@@ -4,14 +4,27 @@ This folder contains the React Native mobile frontend for VidyaConnect using Exp
 
 ## Setup
 
-1. Install dependencies:
+1. Use Node.js 18:
+
+   This Expo SDK 49 project requires Node.js 18. Node.js 24 causes
+   `ENOENT` errors while Metro creates its `.expo` cache.
+
+   ```bash
+   nvm install 18.20.8
+   nvm use 18.20.8
+   node --version
+   ```
+
+   The expected Node.js version is `v18.20.8`.
+
+2. Install dependencies:
 
    ```bash
    cd mobile-front-end
    npm install
    ```
 
-2. Start the Expo development server:
+3. Start the Expo development server:
 
    ```bash
    npm run start

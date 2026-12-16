@@ -48,7 +48,7 @@ export function ParentAbsenceResponseScreen() {
           onBack={() => router.back()}
         />
       }
-      tabBar={<BottomTabBar active="more" />}
+      tabBar={<BottomTabBar active="attendance" />}
     >
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {showAlert ? (
