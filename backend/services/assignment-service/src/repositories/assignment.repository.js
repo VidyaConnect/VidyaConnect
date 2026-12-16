@@ -11,6 +11,32 @@ export const listAssignments = (schoolId, classIds) => prisma.assignment.findMan
   orderBy: [{ dueAt: "asc" }, { createdAt: "desc" }],
 });
 
+export const listParentAssignments = (schoolId, children) => prisma.assignment.findMany({
+  where: {
+    schoolId,
+    status: "PUBLISHED",
+    publishedAt: { not: null, lte: new Date() },
+    OR: children.map((child) => ({
+      classId: child.classId,
+      studentStatuses: { some: { rollNumber: child.admissionNumber } },
+    })),
+  },
+  include: {
+    attachments: true,
+    studentStatuses: {
+      where: { rollNumber: { in: children.map((child) => child.admissionNumber) } },
+      orderBy: { studentName: "asc" },
+    },
+  },
+  orderBy: [{ dueAt: "asc" }, { createdAt: "desc" }],
+});
+
+export const listSchoolAssignments = (schoolId) => prisma.assignment.findMany({
+  where: { schoolId, status: "PUBLISHED", publishedAt: { not: null, lte: new Date() } },
+  select: { id: true, schoolId: true, classId: true, className: true, teacherId: true, title: true, subject: true, dueAt: true, status: true, publishedAt: true },
+  orderBy: { dueAt: "asc" },
+});
+
 export const findAssignment = (schoolId, id) => prisma.assignment.findFirst({
   where: { schoolId, id },
   include: assignmentInclude,

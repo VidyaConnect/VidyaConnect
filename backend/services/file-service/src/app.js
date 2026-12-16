@@ -7,7 +7,7 @@ const app = express();
 
 app.use((req, res, next) => {
   const origin = req.headers.origin;
-  if (origin === (process.env.WEB_ORIGIN || "http://localhost:3000")) {
+  if ([process.env.WEB_ORIGIN || "http://localhost:3000", "http://localhost:8081", "http://127.0.0.1:8081"].includes(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Headers", req.headers["access-control-request-headers"] || "Authorization, Content-Type");

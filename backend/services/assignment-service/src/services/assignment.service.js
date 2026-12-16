@@ -100,6 +100,53 @@ export async function listAssignments(req) {
   return repository.listAssignments(schoolId, classes.map((klass) => klass.classId));
 }
 
+export async function listParentAssignments(req) {
+  const base = process.env.SCHOOL_USER_SERVICE_URL || "http://school-user-service:3001";
+  let response;
+  try {
+    response = await fetch(`${base}/api/users/me/children-classes`, {
+      headers: req.headers.authorization ? { Authorization: req.headers.authorization } : {},
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch {
+    throw httpError("Could not reach the child profile service", 503);
+  }
+  if (!response.ok) throw httpError("Could not load children linked to this parent", 502);
+  const payload = await response.json();
+  const context = payload?.data ?? payload;
+  const children = Array.isArray(context?.children) ? context.children : [];
+  const linkedChildren = children.filter((child) => child.id && child.classId && child.admissionNumber);
+  if (!context?.schoolId || !linkedChildren.length) return [];
+
+  const assignments = await repository.listParentAssignments(context.schoolId, linkedChildren);
+  return assignments.map((assignment) => ({
+    ...assignment,
+    studentStatuses: assignment.studentStatuses.flatMap((status) => {
+      const child = linkedChildren.find((candidate) => candidate.classId === assignment.classId && candidate.admissionNumber === status.rollNumber);
+      return child ? [{ ...status, studentId: child.id, child: { ...child, name: status.studentName } }] : [];
+    }),
+  }));
+}
+
+export async function listSchoolAssignments(req) {
+  const base = process.env.SCHOOL_USER_SERVICE_URL || "http://school-user-service:3001";
+  let response;
+  try {
+    response = await fetch(`${base}/api/users/me`, {
+      headers: req.headers.authorization ? { Authorization: req.headers.authorization } : {},
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch {
+    throw httpError("Could not reach your school profile", 503);
+  }
+  if (!response.ok) throw httpError("Could not load your school profile", 502);
+  const payload = await response.json();
+  const profile = payload?.data ?? payload;
+  const schoolId = profile?.schoolId ?? profile?.school?.id ?? req.user.schoolId;
+  if (!schoolId) throw httpError("Your account is not linked to a school", 403);
+  return repository.listSchoolAssignments(schoolId);
+}
+
 export async function getAssignment(req) {
   const classes = await getAssignedClasses(req);
   const assignment = await repository.findAssignment(classes[0].schoolId, req.params.assignmentId);

@@ -19,7 +19,8 @@ async function cachedGet(key, path, user, { allow404 = false } = {}) {
     throw new AppError("Could not load your class information", 502);
   }
 
-  const value = await res.json();
+  const payload = await res.json();
+  const value = payload?.data ?? payload;
   cache.set(key, { value, expires: Date.now() + TTL_MS });
   return value;
 }
@@ -28,6 +29,14 @@ export function getTeacherClass(user) {
   return cachedGet(`teacher:${user.userId}`, "/api/users/me/class", user, {
     allow404: true,
   });
+}
+
+export function getTeacherClasses(user) {
+  return cachedGet(`teacher-classes:${user.userId}`, "/api/users/me/classes", user);
+}
+
+export function getCurrentUserProfile(user) {
+  return cachedGet(`profile:${user.userId}`, "/api/users/me", user);
 }
 
 // Parent: { schoolId, classIds, children }

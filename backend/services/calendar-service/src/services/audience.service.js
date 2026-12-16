@@ -1,4 +1,4 @@
-import { getTeacherClass, getParentContext } from "../clients/schoolUser.client.js";
+import { getTeacherClasses, getParentContext } from "../clients/schoolUser.client.js";
 
 export async function getUserClassIds(user) {
   // Local testing without Keycloak: use the fake class from .env
@@ -7,8 +7,8 @@ export async function getUserClassIds(user) {
   }
 
   if (user.role === "TEACHER") {
-    const cls = await getTeacherClass(user);
-    return cls ? [cls.classId] : [];
+    const classes = await getTeacherClasses(user);
+    return classes.map((cls) => cls.classId).filter(Boolean);
   }
 
   if (user.role === "PARENT") {

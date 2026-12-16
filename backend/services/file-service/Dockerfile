@@ -9,6 +9,8 @@ COPY file-service ./file-service
 
 WORKDIR /app/file-service
 
+ENV DATABASE_URL="postgresql://vidyaconnect_user:localpassword@localhost:5432/vidyaconnect?schema=file"
+
 RUN npm install
 RUN npx prisma generate
 

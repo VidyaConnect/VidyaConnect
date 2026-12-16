@@ -6,6 +6,8 @@ const router = Router();
 const teachersOnly = [auth, rbac(["TEACHER"])];
 
 router.get("/", ...teachersOnly, assignmentController.listAssignments);
+router.get("/parent", auth, rbac(["PARENT"]), assignmentController.listParentAssignments);
+router.get("/school", auth, rbac(["SCHOOL_ADMIN"]), assignmentController.listSchoolAssignments);
 router.get("/:assignmentId", ...teachersOnly, assignmentController.getAssignment);
 router.post("/", ...teachersOnly, assignmentController.createAssignment);
 router.patch("/:assignmentId/students/:studentId/status", ...teachersOnly, assignmentController.updateStudentStatus);

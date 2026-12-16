@@ -28,3 +28,27 @@ export const findClassesByTeacherId = async (teacherId) => {
     orderBy: [{ academicYear: "desc" }, { className: "asc" }],
   });
 };
+
+export const findParentChildren = async (keycloakId) => {
+  return prisma.user.findFirst({
+    where: { keycloakId, role: "PARENT", isActive: true },
+    select: {
+      schoolId: true,
+      parent: {
+        select: {
+          schoolId: true,
+          students: {
+            where: { isActive: true },
+            select: {
+              id: true,
+              classId: true,
+              admissionNumber: true,
+              user: { select: { fullName: true } },
+              class: { select: { className: true, gradeLevel: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+};

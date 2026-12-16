@@ -1,6 +1,6 @@
 import * as repo from "../repositories/event.repository.js";
 import { getUserClassIds } from "./audience.service.js";
-import { getParentContext } from "../clients/schoolUser.client.js";
+import { getParentContext, getTeacherClasses, getCurrentUserProfile } from "../clients/schoolUser.client.js";
 import { AppError } from "../utils/app-error.js";
 
 export { AppError };
@@ -107,6 +107,18 @@ export async function listEvents(user, from, to) {
     const ctx = await getParentContext(user);
     user = { ...user, schoolId: ctx?.schoolId ?? null };
   }
+  if (user.role === "TEACHER" && process.env.AUTH_DISABLED !== "true") {
+    const classes = await getTeacherClasses(user);
+    user = {
+      ...user,
+      schoolId: user.schoolId ?? classes[0]?.schoolId ?? null,
+      classIds: classes.map((cls) => cls.classId).filter(Boolean),
+    };
+  }
+  if (user.role === "SCHOOL_ADMIN" && !user.schoolId && process.env.AUTH_DISABLED !== "true") {
+    const profile = await getCurrentUserProfile(user);
+    user = { ...user, schoolId: profile?.schoolId ?? profile?.school?.id ?? null };
+  }
 
   assertKnownUser(user);
   const f = new Date(from);
@@ -118,9 +130,53 @@ export async function listEvents(user, from, to) {
     role: user.role,
     userId: user.userId,
     schoolId: user.schoolId,
-    classIds: needsClasses ? await getUserClassIds(user) : [],
+    classIds: needsClasses ? (user.classIds ?? await getUserClassIds(user)) : [],
   };
-  return repo.findInRange({ viewer, from: f, to: t });
+  const calendarEvents = await repo.findInRange({ viewer, from: f, to: t });
+  const assignmentEvents = await listAssignmentDeadlines(user, f, t);
+  return [...calendarEvents, ...assignmentEvents].sort(
+    (a, b) => new Date(a.start).getTime() - new Date(b.start).getTime()
+  );
+}
+
+async function listAssignmentDeadlines(user, from, to) {
+  if (user.role === "ADMIN") return [];
+  const base = process.env.ASSIGNMENT_SERVICE_URL || "http://assignment-service:3004";
+  const path = user.role === "PARENT" ? "/assignments/parent" : user.role === "SCHOOL_ADMIN" ? "/assignments/school" : "/assignments";
+  const res = await fetch(`${base}${path}`, {
+    headers: user.authHeader ? { Authorization: user.authHeader } : {},
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) {
+    console.error("assignment-service calendar lookup failed:", res.status, await res.text());
+    throw new AppError("Could not load assignment deadlines", 502);
+  }
+  const payload = await res.json();
+  const assignments = payload?.data ?? payload;
+  if (!Array.isArray(assignments)) throw new AppError("Assignment deadline response is invalid", 502);
+  return assignments
+    .filter((assignment) => assignment.status === "PUBLISHED")
+    .filter((assignment) => {
+      const dueAt = new Date(assignment.dueAt).getTime();
+      return dueAt >= from.getTime() && dueAt <= to.getTime();
+    })
+    .map((assignment) => ({
+      id: `assignment:${assignment.id}`,
+      assignmentId: assignment.id,
+      source: "assignment",
+      schoolId: assignment.schoolId,
+      title: assignment.title,
+      description: `${assignment.subject} · ${assignment.className}`,
+      type: "deadline",
+      scope: "CLASS",
+      classIds: [assignment.classId],
+      start: assignment.dueAt,
+      end: assignment.dueAt,
+      allDay: false,
+      location: null,
+      createdBy: assignment.teacherId,
+      createdByRole: "TEACHER",
+    }));
 }
 
 // "What already exists in this slot for the people I'm publishing to?"

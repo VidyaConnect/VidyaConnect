@@ -266,6 +266,33 @@ services:
     networks:
       - vidyaconnect-network
   # ── Attendance Service ───────────────────
+  calendar-service:
+    build:
+      context: ../../backend/services
+      dockerfile: calendar-service/Dockerfile
+    container_name: vidyaconnect-calendar-service
+    restart: unless-stopped
+    ports:
+      - "3010:3010"
+    environment:
+      NODE_ENV: development
+      PORT: 3010
+      DATABASE_URL: "postgresql://vidyaconnect_user:localpassword@postgres:5432/vidyaconnect?schema=calendar"
+      AUTH_DISABLED: "false"
+      KEYCLOAK_JWKS_URI: "http://keycloak:8080/realms/vidyaconnect/protocol/openid-connect/certs"
+      SCHOOL_USER_SERVICE_URL: "http://school-user-service:3001"
+      ASSIGNMENT_SERVICE_URL: "http://assignment-service:3004"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      school-user-service:
+        condition: service_started
+      assignment-service:
+        condition: service_started
+    networks:
+      - vidyaconnect-network
+
+  # ── Attendance Service ───────────────────
   attendance-service:
     image: node:20-alpine
     container_name: vidyaconnect-attendance-service
@@ -431,6 +458,7 @@ services:
       NEXT_PUBLIC_KEYCLOAK_URL: "http://localhost:8080"
       NEXT_PUBLIC_FILE_API_URL: "http://localhost:3006"
       NEXT_PUBLIC_ASSIGNMENT_API_URL: "http://localhost:3004"
+      NEXT_PUBLIC_CALENDAR_API_URL: "http://localhost:3010"
 
     depends_on:
       - keycloak
@@ -438,6 +466,7 @@ services:
       - assignment-service
       - attendance-service
       - file-service
+      - calendar-service
 
     networks:
       - vidyaconnect-network

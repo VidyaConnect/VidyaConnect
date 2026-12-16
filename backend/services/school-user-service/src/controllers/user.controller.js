@@ -1,4 +1,4 @@
-import { getCurrentUserProfile, getTeacherClass, getTeacherClasses } from "../services/user.service.js";
+import { getCurrentUserProfile, getTeacherClass, getTeacherClasses, getParentChildrenClasses } from "../services/user.service.js";
 
 export const getMe = async (req, res) => {
   try {
@@ -40,5 +40,14 @@ export const getMyClasses = async (req, res) => {
       success: false,
       message: error.message,
     });
+  }
+};
+
+export const getMyChildrenClasses = async (req, res) => {
+  try {
+    const data = await getParentChildrenClasses(req.user.userId);
+    res.status(200).json({ success: true, data });
+  } catch (error) {
+    res.status(error.status || 500).json({ success: false, message: error.message });
   }
 };
