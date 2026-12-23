@@ -5,15 +5,15 @@ import type { UserProfile, ProfileRole } from '../types/profile.types'
 
 // Which login role each profile page is meant for
 const EXPECTED_ROLE: Record<ProfileRole, string> = {
-  'super-admin': 'ADMIN',
-  admin: 'SCHOOL_ADMIN',
-  teacher: 'TEACHER',
+  'admin': 'ADMIN',
+  'school-admin': 'SCHOOL_ADMIN',
+  'teacher': 'TEACHER',
 }
 
 const PAGE_NAME: Record<ProfileRole, string> = {
-  'super-admin': 'Super Admin',
-  admin: 'School Admin',
-  teacher: 'Teacher',
+  'admin': 'Admin',
+  'school-admin': 'School Admin',
+  'teacher': 'Teacher',
 }
 
 // UX guard only. The server always returns the signed-in user's own profile.

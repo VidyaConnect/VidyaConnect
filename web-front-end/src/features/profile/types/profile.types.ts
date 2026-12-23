@@ -1,6 +1,6 @@
 // src/features/profile/types/profile.types.ts
 
-export type ProfileRole = 'super-admin' | 'admin' | 'teacher'
+export type ProfileRole = 'admin' | 'school-admin' | 'teacher'
 
 export interface ProfileStat {
   label: string
