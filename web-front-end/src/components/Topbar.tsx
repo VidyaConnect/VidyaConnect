@@ -35,7 +35,7 @@ const defaultNames: Record<TopbarProps['userRole'], string> = {
 const profileHrefs: Record<TopbarProps['userRole'], string> = {
   'teacher': '/profile/teacher',
   'school-admin': '/profile/school-admin',
-  'admin': '/profile/super-admin',
+  'admin': '/profile/admin',
 }
 
 export default function Topbar({

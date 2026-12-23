@@ -20,7 +20,7 @@ export default function SuperAdminProfilePage() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    getMyProfile('super-admin')
+    getMyProfile('admin')
       .then(setProfile)
       .catch((e) => setError(e instanceof Error ? e.message : 'Could not load profile.'))
       .finally(() => setLoading(false))
@@ -33,7 +33,7 @@ export default function SuperAdminProfilePage() {
   const handleSaveProfile = async (updatedFields: Record<string, string>) => {
     setSaving(true)
     try {
-      const updated = await updateMyProfile('super-admin', updatedFields)
+      const updated = await updateMyProfile('admin', updatedFields)
       setProfile({ ...updated })
       setIsEditing(false)
     } catch (e) {
@@ -45,7 +45,7 @@ export default function SuperAdminProfilePage() {
 
   const handleChangePassword = async (payload: { currentPassword: string; newPassword: string }) => {
     setPasswordSaving(true)
-    const result = await changeMyPassword('super-admin', payload)
+    const result = await changeMyPassword('admin', payload)
     setPasswordSaving(false)
     if (result.success) setIsChangingPassword(false)
     alert(result.message)
@@ -69,7 +69,7 @@ export default function SuperAdminProfilePage() {
 
   return (
     <DashboardLayout
-      userRole="super-admin"
+      userRole="admin"
       currentPage="admin-management"
       onNavigate={handleNavigate}
       userName={profile.fullName}
