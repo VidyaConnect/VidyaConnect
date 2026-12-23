@@ -1,6 +1,9 @@
 import axios from "axios";
+import Constants from "expo-constants";
 
-const baseUrl = process.env.EXPO_PUBLIC_API_BASE_URL;
+const baseUrl =
+  process.env.EXPO_PUBLIC_API_BASE_URL ??
+  Constants.expoConfig?.extra?.apiBaseUrl;
 
 if (!baseUrl) {
   console.warn("EXPO_PUBLIC_API_BASE_URL is not set. API calls will fail.");

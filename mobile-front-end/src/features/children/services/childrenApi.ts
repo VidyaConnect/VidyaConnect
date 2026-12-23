@@ -28,6 +28,7 @@ export async function submitLinkRequest(p: {
 
 export type MyChild = {
   id: string;
+  classId: string | null;
   status: "LINKED" | "PENDING" | "REJECTED";
   name: string | null;
   grade: string | null;
