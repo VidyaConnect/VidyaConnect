@@ -234,27 +234,36 @@ services:
 
   # ── Assignment Service ───────────────────
   assignment-service:
-    image: node:20-alpine
+    build:
+      context: ../../backend/services
+      dockerfile: assignment-service/Dockerfile
     container_name: vidyaconnect-assignment-service
     restart: unless-stopped
-
-    command: sh -c "echo 'Assignment Service placeholder' && sleep infinity"
-
     ports:
       - "3004:3004"
-
     environment:
       NODE_ENV: development
       PORT: 3004
       DATABASE_URL: "postgresql://vidyaconnect_user:localpassword@postgres:5432/vidyaconnect?schema=assignment"
-
+      AUTH_DISABLED: "false"
+      KEYCLOAK_JWKS_URI: "http://keycloak:8080/realms/vidyaconnect/protocol/openid-connect/certs"
+      SCHOOL_USER_SERVICE_URL: "http://school-user-service:3001"
+      WEB_ORIGIN: "http://localhost:3000"
+    volumes:
+      - ../../backend/services/assignment-service:/app/assignment-service
+      - ../../backend/services/shared:/app/shared
+      - /app/shared/node_modules
+      - assignment_node_modules:/app/assignment-service/node_modules
+    command: sh -c "npm run prisma:generate && npm run prisma:migrate && npm run dev"
     depends_on:
       postgres:
         condition: service_healthy
-
+      keycloak:
+        condition: service_started
+      school-user-service:
+        condition: service_started
     networks:
       - vidyaconnect-network
-
 
   # ── Consent Form Service ────────────────
   consent-form-service:
@@ -288,10 +297,11 @@ services:
     container_name: vidyaconnect-file-service
     restart: unless-stopped
     ports:
-      - "3010:3006"
+      - "3006:3006"
     environment:
       NODE_ENV: development
       PORT: 3006
+      KEYCLOAK_JWKS_URI: "http://keycloak:8080/realms/vidyaconnect/protocol/openid-connect/certs"
       DATABASE_URL: "postgresql://vidyaconnect_user:localpassword@postgres:5432/vidyaconnect?schema=file"
       AWS_ENDPOINT: http://localstack:4566
       AWS_REGION: ap-southeast-1
@@ -469,6 +479,7 @@ volumes:
   attendance_node_modules:
   communication_node_modules:
   notification_node_modules:
+  assignment_node_modules:
 
 
 # ─────────────────────────────────────────

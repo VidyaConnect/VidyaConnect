@@ -13,7 +13,7 @@ COPY calendar-service ./calendar-service
 WORKDIR /app/calendar-service
 
 RUN npm install
-RUN npx prisma generate
+RUN DATABASE_URL="postgresql://dummy:dummy@localhost:5432/dummy" npx prisma generate
 
 EXPOSE 3010
 
