@@ -24,19 +24,6 @@ const nextConfig: NextConfig = {
         source: "/api/notifications/:path*",
         destination: "http://notification-service:3007/api/notifications/:path*",
       },
-
-      {
-        source: "/api/assignment-classes",
-        destination: "http://assignment-service:3004/classes",
-      },
-      {
-        source: "/api/assignments",
-        destination: "http://assignment-service:3004/assignments",
-      },
-      {
-        source: "/api/assignments/:path*",
-        destination: "http://assignment-service:3004/assignments/:path*",
-      },
       // general fallback, must stay last
       {
         source: "/api/:path*",
