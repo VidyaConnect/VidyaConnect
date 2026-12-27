@@ -1,12 +1,10 @@
+
 FROM node:22-alpine
 
 WORKDIR /app
 
 # Copy the shared package into the container
 COPY shared /shared
-
-# Install the shared package's own dependencies
-RUN cd /shared && npm install --omit=dev
 
 # Copy the file-service application
 COPY file-service/ ./
