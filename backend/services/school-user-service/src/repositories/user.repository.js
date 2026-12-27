@@ -48,3 +48,27 @@ export const createSchoolAdminUser = async ({ keycloakId, fullName, email, phone
     },
   });
 };
+
+export async function findClassesByTeacherKeycloakId(keycloakId) {
+  const teachesHere = { teacher: { user: { keycloakId } } };
+  return prisma.class.findMany({
+    where: { isActive: true, teaching: { some: teachesHere } },
+    include: {
+      teaching: { where: teachesHere, select: { subject: true }, orderBy: { subject: "asc" } },
+    },
+    orderBy: [{ gradeLevel: "asc" }, { className: "asc" }],
+  });
+}
+
+export async function findClassWithStudentsForTeacher(classId, keycloakId) {
+  return prisma.class.findFirst({
+    where: { id: classId, isActive: true, teaching: { some: { teacher: { user: { keycloakId } } } } },
+    include: {
+      students: {
+        where: { isActive: true },
+        include: { user: { select: { fullName: true } } },
+        orderBy: { user: { fullName: "asc" } },
+      },
+    },
+  });
+}
